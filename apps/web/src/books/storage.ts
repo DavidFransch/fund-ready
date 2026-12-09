@@ -15,6 +15,8 @@ export interface SavedBusiness {
   times?: Record<string, string>;
   /** When each of the user's commands was recorded ("YYYY-MM-DDTHH:MM"). */
   recordedAt?: Record<string, string>;
+  /** Trading days marked "No sales", with when they were marked. A day marker, not a journal entry. */
+  noSales?: Record<string, string>;
 }
 
 export type ViewingMode = "owner" | "mentor";

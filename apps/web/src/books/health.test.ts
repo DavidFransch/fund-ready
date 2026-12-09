@@ -6,8 +6,11 @@ import { HEALTH, largestCustomerShare, periodsBehind, recordKeepingHealth } from
 const TUE_TO_SAT: Weekday[] = [2, 3, 4, 5, 6];
 const SOAP: Item = { id: "soap", name: "Soap", kind: "stock", unit: "bars", salePrice: rand(20) };
 
-/** A tiny business: opening balance on `start`, then one cash sale on each date in `sales`. */
-function business(opts: { rhythm: BusinessProfile["rhythm"]; tradingDays: readonly Weekday[]; start: string; sales: string[]; stock?: boolean; counts?: string[]; today: string; recordedLate?: string[] }) {
+/**
+ * A tiny business: opening balance on `start`, then one cash sale on every trading day up to the
+ * last date in `sales` (so it kept its books until then). `exact` puts sales on those dates only.
+ */
+function business(opts: { rhythm: BusinessProfile["rhythm"]; tradingDays: readonly Weekday[]; start: string; sales: string[]; exact?: boolean; stock?: boolean; counts?: string[]; cashCounts?: string[]; noSales?: string[]; today: string; recordedLate?: string[] }) {
   const items = opts.stock ? [SOAP] : [];
   const book = new Book(items);
   const commands: Command[] = [];
@@ -17,12 +20,22 @@ function business(opts: { rhythm: BusinessProfile["rhythm"]; tradingDays: readon
     commands.push(c);
     recordedAt.set(c.id, `${at}T09:00`);
   };
-  run({ kind: "opening_balance", id: "open", date: opts.start, cashBox: rand(500), bank: rand(5000), stock: opts.stock ? [{ itemId: "soap", qty: 50, cost: rand(500) }] : [] });
-  opts.sales.forEach((d, i) =>
+  run({ kind: "opening_balance", id: "open", date: opts.start, cashBox: rand(500), bank: rand(5000), stock: opts.stock ? [{ itemId: "soap", qty: 200, cost: rand(2000) }] : [] });
+  const last = opts.sales.reduce<string | null>((m, d) => (m === null || d > m ? d : m), null);
+  const days = opts.exact || !last ? opts.sales : tradingDaysFrom(opts.start, last, opts.tradingDays);
+  days.forEach((d, i) =>
     run({ kind: "sale", id: `s${i}`, date: d, paidWith: "cash", lines: [opts.stock ? { itemId: "soap", description: "Soap", qty: 1, unitPrice: rand(20) } : { description: "Service", qty: 1, unitPrice: rand(200) }] }, opts.recordedLate?.includes(d) ? opts.today : d),
   );
   (opts.counts ?? []).forEach((d, i) => run({ kind: "stock_count", id: `k${i}`, date: d, counts: [{ itemId: "soap", counted: book.level("soap").qty }] }));
-  return { profile: { rhythm: opts.rhythm, tradingDays: opts.tradingDays }, commands, entries: book.entries, recordedAt, items, today: opts.today };
+  (opts.cashCounts ?? []).forEach((d, i) => run({ kind: "cash_count", id: `cc${i}`, date: d, expected: rand(500), counted: rand(480) }));
+  const noSales = new Map((opts.noSales ?? []).map((d) => [d, `${opts.today}T09:00`]));
+  return { profile: { rhythm: opts.rhythm, tradingDays: opts.tradingDays }, commands, entries: book.entries, recordedAt, items, today: opts.today, noSales };
+}
+
+function tradingDaysFrom(from: string, to: string, open: readonly number[]): string[] {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDaysTo(d, 1)) if (open.includes(new Date(`${d}T00:00:00Z`).getUTCDay())) out.push(d);
+  return out;
 }
 
 const health = (opts: Parameters<typeof business>[0]) => recordKeepingHealth(business(opts));
@@ -48,6 +61,32 @@ describe("daily rhythm", () => {
   });
 });
 
+describe("caught up, not fooled by one entry", () => {
+  const base = { rhythm: "daily" as const, tradingDays: MON_TO_SAT, start: "2026-10-01", today: "2026-12-09" };
+
+  it("a cash count alone doesn't make a business up to date", () => {
+    expect(health({ ...base, sales: ["2026-11-28"], cashCounts: ["2026-12-09"] })).toMatchObject({ status: "Slipping", caughtUpTo: "2026-11-28", periodsBehind: 8 });
+  });
+
+  it("a daily business with a gap stays behind until the gap is filled or marked No sales", () => {
+    // Sales every day except Wednesday 2 Dec, then right up to yesterday.
+    const sales = tradingDaysFrom("2026-10-01", "2026-12-08", MON_TO_SAT).filter((d) => d !== "2026-12-02");
+    expect(health({ ...base, sales, exact: true })).toMatchObject({ status: "Slipping", caughtUpTo: "2026-12-01", periodsBehind: 6 });
+    expect(health({ ...base, sales, exact: true, noSales: ["2026-12-02"] })).toMatchObject({ status: "Up to date", caughtUpTo: "2026-12-08", periodsBehind: 0 });
+    expect(health({ ...base, sales: [...sales, "2026-12-02"], exact: true })).toMatchObject({ status: "Up to date", caughtUpTo: "2026-12-08" });
+  });
+
+  it("a No sales mark today counts as today recorded", () => {
+    expect(health({ ...base, sales: ["2026-12-08"], noSales: ["2026-12-09"] })).toMatchObject({ caughtUpTo: "2026-12-09", lastEntryRecordedAt: "2026-12-09T09:00" });
+  });
+
+  it("only looks back 30 trading days", () => {
+    // A missing day long ago doesn't hold the business back for ever.
+    const sales = tradingDaysFrom("2026-10-01", "2026-12-08", MON_TO_SAT).filter((d) => d !== "2026-10-05");
+    expect(health({ ...base, sales, exact: true })).toMatchObject({ status: "Up to date", caughtUpTo: "2026-12-08" });
+  });
+});
+
 describe("weekly rhythm", () => {
   const base = { rhythm: "weekly" as const, tradingDays: MON_TO_FRI, start: "2026-10-01" };
 
@@ -62,8 +101,12 @@ describe("weekly rhythm", () => {
     expect(health({ ...base, sales, today: "2026-12-10" })).toMatchObject({ status: "Slipping", periodsBehind: 1 });
   });
 
-  it("counts a part-recorded week as missed", () => {
-    expect(health({ ...base, sales: ["2026-12-02"], today: "2026-12-10" })).toMatchObject({ status: "Slipping", periodsBehind: 1 });
+  it("counts a week with at least one trading entry as recorded", () => {
+    expect(health({ ...base, sales: ["2026-12-02"], today: "2026-12-10" })).toMatchObject({ status: "Up to date", periodsBehind: 0, caughtUpTo: "2026-12-02" });
+  });
+
+  it("doesn't count a week with only a cash count", () => {
+    expect(health({ ...base, sales: ["2026-11-27"], cashCounts: ["2026-12-02"], today: "2026-12-10" })).toMatchObject({ status: "Slipping", periodsBehind: 1, caughtUpTo: "2026-11-27" });
   });
 
   it("is stopped from 3 missed weeks", () => {
@@ -93,7 +136,7 @@ describe("monthly rhythm", () => {
   });
 
   it("reports the last full month, so a monthly business isn't shown as R0 this month", () => {
-    const input = business({ ...base, sales: ["2026-11-03", "2026-11-20"], today: "2026-12-04" });
+    const input = business({ ...base, start: "2026-11-01", sales: ["2026-11-03", "2026-11-20"], exact: true, today: "2026-12-04" });
     const h = recordKeepingHealth(input);
     const pl = incomeStatement(input.entries, { from: "2026-11-01", to: "2026-11-30" });
     expect(h.lastCompletePeriod).toEqual({ kind: "month", from: "2026-11-01", to: "2026-11-30", sales: pl.totalRevenue, profit: pl.netProfit });

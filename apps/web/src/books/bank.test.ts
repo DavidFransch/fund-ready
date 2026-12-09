@@ -9,7 +9,7 @@ import type { BooksSnapshot } from "./store";
 function snapshot(anchorDate: string, extra: Command[] = []): BooksSnapshot {
   const { book, commands, times, recordedAt } = generateSampleBusiness(anchorDate);
   for (const c of extra) book.execute(c);
-  return { version: 1, business: MAMA_TEE, today: anchorDate, anchorDate, book, commands: [...commands, ...extra], userCommandIds: new Set(extra.map((c) => c.id)), times, recordedAt, saved: true, viewing: "owner" };
+  return { version: 1, business: MAMA_TEE, today: anchorDate, anchorDate, book, commands: [...commands, ...extra], userCommandIds: new Set(extra.map((c) => c.id)), times, recordedAt, noSales: new Map(), saved: true, viewing: "owner" };
 }
 
 describe("bank statement preview", () => {

@@ -2,7 +2,10 @@
 
 import { ACC, positions, type Command, type PaymentMethod } from "@app/ledger";
 import { Wallet } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { formatDay } from "@/books/dates";
 import { effectOn, invoiceText, whatsAppLink } from "@/books/describe";
 import { newId } from "@/books/ids";
 import { backdateRange, nextInvoiceNumber, stockRows } from "@/books/selectors";
@@ -24,7 +27,8 @@ const METHODS: { value: PaymentMethod; label: string }[] = [
 /** "New sale": one or more stock items. Paid now gets an optional receipt; paid later becomes an invoice. */
 export function SellForm() {
   const { snapshot, check, sheet } = useConfirmedAction();
-  const { preview } = useBooks();
+  const { preview, markNoSales } = useBooks();
+  const router = useRouter();
   const [method, setMethod] = useState<PaymentMethod | null>(null);
   const [customer, setCustomer] = useState("");
   const [email, setEmail] = useState("");
@@ -123,6 +127,20 @@ export function SellForm() {
       </div>
 
       {date !== null && <DateInput label="Date of the sale" value={day} onChange={setDate} min={range.min} max={range.max} />}
+      {date !== null && snapshot.business.rhythm === "daily" && (
+        <button
+          type="button"
+          onClick={() => {
+            const r = markNoSales(day);
+            if (!r.ok) return toast.error(r.message);
+            toast.success(`${formatDay(day, { weekday: "long", day: "numeric", month: "short" })} marked: no sales`);
+            router.push("/");
+          }}
+          className="-mt-1 min-h-11 self-start rounded-full px-1 text-[15px] font-semibold text-brand hover:text-brand-strong"
+        >
+          No sales on {formatDay(day, { weekday: "long", day: "numeric", month: "short" })}
+        </button>
+      )}
       <Chips label="Paid with" options={METHODS} value={method} onChange={setMethod} columns={4} />
       {method === "credit" && <TextInput label="Who will pay?" value={customer} onChange={setCustomer} placeholder="Customer name" />}
       {paidNow && <TextInput label="Email a receipt" type="email" value={email} onChange={setEmail} placeholder="name@example.co.za" hint="Optional. Leave it empty if they don't want one." />}

@@ -12,7 +12,7 @@ import type { BooksSnapshot } from "./store";
  */
 export const HEALTH = {
   /** Daily rhythm, in trading days with nothing recorded (closed days never count). */
-  daily: { slippingFrom: 3, stoppedAbove: 8 },
+  daily: { slippingFrom: 3, stoppedAbove: 8, lookbackTradingDays: 30 },
   /** Weekly rhythm, in whole weeks missed. A week is only missed once 3 days of the next week have passed (due by Wednesday). */
   weekly: { slippingFrom: 1, stoppedFrom: 3, graceDays: 3 },
   /** Monthly rhythm, in whole months missed. A month is only missed after the 7th of the next month. */
@@ -42,7 +42,12 @@ export interface RecordKeepingHealth {
   rhythm: Rhythm;
   /** When the owner last recorded anything ("YYYY-MM-DDTHH:MM"), whatever date it was for. */
   lastEntryRecordedAt: string | null;
-  /** The latest date the books have entries for. */
+  /**
+   * The latest date the books are complete up to. Only trading entries count (sales, expenses,
+   * invoices, payments), never checks such as counts. Daily: the last trading day before the first
+   * day with no sale (or "No sales" mark). Weekly or monthly: the last trading entry before the
+   * first period with none.
+   */
   caughtUpTo: IsoDate | null;
   /** Whole periods missed since then: trading days, weeks or months, by rhythm. */
   periodsBehind: number;
@@ -66,6 +71,50 @@ export interface HealthInput {
   recordedAt: ReadonlyMap<string, string>;
   items: Iterable<Item>;
   today: IsoDate;
+  /** Trading days the owner marked "No sales", with when they marked them ("YYYY-MM-DDTHH:MM"). */
+  noSales?: ReadonlyMap<IsoDate, string>;
+}
+
+/** What counts as keeping the books: money in or out. Checks (counts) and moves between cash and bank don't. */
+const TRADING = new Set<Command["kind"]>(["sale", "expense", "payment_received", "payment_made"]);
+export const isTradingEntry = (c: Command) => TRADING.has(c.kind);
+
+/**
+ * Daily: the trading days in the last 30 (not before the books started) are checked oldest first;
+ * the books are complete up to the last trading day before the first one with no sale or mark.
+ */
+function dailyCaughtUpTo(saleDays: ReadonlySet<IsoDate>, noSales: ReadonlyMap<IsoDate, string>, startedOn: IsoDate, today: IsoDate, open: readonly number[]): IsoDate {
+  const recorded = (d: IsoDate) => saleDays.has(d) || noSales.has(d);
+  const window: IsoDate[] = [];
+  for (let d = addDays(today, -1); d >= startedOn && window.length < HEALTH.daily.lookbackTradingDays; d = addDays(d, -1)) {
+    if (open.includes(weekday(d))) window.unshift(d);
+  }
+  const gap = window.findIndex((d) => !recorded(d));
+  if (gap === 0) return addDays(window[0]!, -1);
+  if (gap > 0) return window[gap - 1]!;
+  if (recorded(today)) return today;
+  return window.at(-1) ?? startedOn;
+}
+
+/**
+ * Weekly or monthly: a finished period is recorded when it has at least one trading entry. The
+ * books are complete up to the last trading entry before the first unrecorded period; that period
+ * and every one after it count as missed once their grace days have passed.
+ */
+function periodHealth(rhythm: "weekly" | "monthly", tradingDates: readonly IsoDate[], startedOn: IsoDate, today: IsoDate, open: readonly number[]): { caughtUpTo: IsoDate; behind: number } {
+  const kind = rhythm === "weekly" ? "week" : "month";
+  const periods = [];
+  for (let offset = -1; offset > -60; offset--) {
+    const p = periodRange(kind, today, offset);
+    if (p.to < startedOn) break;
+    if (lastTradingDay(p.from < startedOn ? startedOn : p.from, p.to, open)) periods.unshift(p);
+  }
+  const first = periods.find((p) => !tradingDates.some((d) => d >= p.from && d <= p.to));
+  const before = first ? tradingDates.filter((d) => d < first.from) : [...tradingDates];
+  const latest = before.reduce<IsoDate | null>((max, d) => (max === null || d > max ? d : max), null);
+  const { graceDays } = HEALTH[rhythm];
+  const behind = first ? periods.filter((p) => p.from >= first.from && today > addDays(p.to, graceDays)).length : 0;
+  return { caughtUpTo: latest ?? (first ? addDays(first.from, -1) : startedOn), behind };
 }
 
 const dayMs = 86_400_000;
@@ -150,15 +199,20 @@ export function monthsOfCashLeft(entries: readonly JournalEntry[], today: IsoDat
   return Math.max(0, cashBox + bank) / monthlyBurn;
 }
 
-export function recordKeepingHealth({ profile, commands, entries, recordedAt, items, today }: HealthInput): RecordKeepingHealth {
+export function recordKeepingHealth({ profile, commands, entries, recordedAt, items, today, noSales = new Map() }: HealthInput): RecordKeepingHealth {
   const { rhythm, tradingDays } = profile;
   const dated = commands.filter((c) => c.date <= today);
   const startedOn = dated.reduce<IsoDate | null>((min, c) => (min === null || c.date < min ? c.date : min), null);
-  const trading = dated.filter((c) => c.kind !== "opening_balance");
-  const caughtUpTo = trading.reduce<IsoDate | null>((max, c) => (max === null || c.date > max ? c.date : max), null) ?? startedOn;
+  const trading = dated.filter(isTradingEntry);
+  const byPeriod = startedOn && rhythm !== "daily" ? periodHealth(rhythm, trading.map((c) => c.date), startedOn, today, tradingDays) : null;
+  const caughtUpTo = !startedOn
+    ? null
+    : rhythm === "daily"
+      ? dailyCaughtUpTo(new Set(trading.filter((c) => c.kind === "sale").map((c) => c.date)), noSales, startedOn, today, tradingDays)
+      : byPeriod!.caughtUpTo;
 
   const recorded = commands.flatMap((c) => (recordedAt.has(c.id) ? [{ c, at: recordedAt.get(c.id)! }] : []));
-  const lastEntryRecordedAt = recorded.reduce<string | null>((max, r) => (max === null || r.at > max ? r.at : max), null);
+  const lastEntryRecordedAt = [...recorded.map((r) => r.at), ...noSales.values()].reduce<string | null>((max, at) => (max === null || at > max ? at : max), null);
   const thisMonth = today.slice(0, 7);
   const recordedThisMonth = recorded.filter((r) => r.at.slice(0, 7) === thisMonth);
   const backdatedShareThisMonth = recordedThisMonth.length ? recordedThisMonth.filter((r) => r.at.slice(0, 10) > r.c.date).length / recordedThisMonth.length : null;
@@ -168,7 +222,7 @@ export function recordKeepingHealth({ profile, commands, entries, recordedAt, it
   const lastStockCountDate = holdsStock ? counts.reduce<IsoDate | null>((max, c) => (max === null || c.date > max ? c.date : max), null) : null;
   const daysSinceStockCount = lastStockCountDate ? daysBetween(lastStockCountDate, today) : null;
 
-  const behind = caughtUpTo ? periodsBehind(rhythm, caughtUpTo, today, tradingDays) : 0;
+  const behind = byPeriod ? byPeriod.behind : caughtUpTo ? periodsBehind(rhythm, caughtUpTo, today, tradingDays) : 0;
   const stockOverdue = holdsStock && (daysSinceStockCount === null || daysSinceStockCount > HEALTH.stockCountMaxDays);
   let status: HealthStatus = statusFor(rhythm, behind);
   if (status === "Up to date" && stockOverdue) status = "Slipping";
@@ -195,5 +249,5 @@ export function recordKeepingHealth({ profile, commands, entries, recordedAt, it
 
 /** Health of one business in the demo store. */
 export function healthOf(s: BooksSnapshot): RecordKeepingHealth {
-  return recordKeepingHealth({ profile: s.business, commands: s.commands, entries: s.book.entries, recordedAt: s.recordedAt, items: s.book.items.values(), today: s.today });
+  return recordKeepingHealth({ profile: s.business, commands: s.commands, entries: s.book.entries, recordedAt: s.recordedAt, items: s.book.items.values(), today: s.today, noSales: s.noSales });
 }

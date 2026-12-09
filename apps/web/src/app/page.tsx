@@ -35,7 +35,7 @@ function OwedTile({ href, mentor, children }: { href: string; mentor: boolean; c
 }
 
 export default function HomePage() {
-  const { snapshot } = useBooks();
+  const { snapshot, markNoSales } = useBooks();
   const leaving = useMentorLanding();
   const nudges = useNudges();
   const data = useMemo(() => {
@@ -52,6 +52,13 @@ export default function HomePage() {
   const dateLine = formatDay(snapshot.today, { weekday: "long", day: "numeric", month: "short" });
   const business = snapshot.business;
   const mentor = snapshot.viewing === "mentor";
+  // A daily business can mark a trading day with no sales, so it still counts as recorded.
+  const offerNoSales =
+    !mentor &&
+    business.rhythm === "daily" &&
+    (business.tradingDays as readonly number[]).includes(new Date(`${snapshot.today}T00:00:00Z`).getUTCDay()) &&
+    !snapshot.noSales.has(snapshot.today) &&
+    !snapshot.commands.some((c) => c.kind === "sale" && c.date === snapshot.today);
 
   return (
     <Screen
@@ -176,7 +183,14 @@ export default function HomePage() {
         {today.length ? (
           <ActivityList rows={today} />
         ) : (
-          <Panel className="px-4 py-5 text-center text-[15px] text-ink-muted">{mentor ? "Nothing recorded today." : "Nothing recorded yet today. Start with Sell or Buy stock."}</Panel>
+          <Panel className="flex flex-col items-center gap-2 px-4 py-5 text-center text-[15px] text-ink-muted">
+            {mentor ? "Nothing recorded today." : snapshot.noSales.has(snapshot.today) ? "Marked as a day with no sales." : "Nothing recorded yet today. Start with Sell or Buy stock."}
+            {offerNoSales && (
+              <button type="button" onClick={() => markNoSales(snapshot.today)} className="min-h-11 rounded-full px-4 text-[15px] font-semibold text-brand hover:bg-panel-strong">
+                No sales today
+              </button>
+            )}
+          </Panel>
         )}
       </section>
       </div>

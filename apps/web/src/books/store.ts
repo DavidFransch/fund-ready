@@ -26,6 +26,8 @@ export interface BooksSnapshot {
   times: ReadonlyMap<string, string>;
   /** When each entry was recorded ("YYYY-MM-DDTHH:MM"), which can be later than its date. */
   recordedAt: ReadonlyMap<string, string>;
+  /** Trading days the owner marked "No sales" (day markers, not journal entries), with when. */
+  noSales: ReadonlyMap<string, string>;
   /** False when the browser refuses storage: changes last until the page is closed. */
   saved: boolean;
   /** "mentor" is read-only: the store refuses every change. */
@@ -46,6 +48,8 @@ export interface BooksBackend {
   setViewingMode(mode: ViewingMode): void;
   preview(cmd: Command): PreviewOutcome;
   execute(cmd: Command): ExecuteOutcome;
+  /** Marks a trading day as recorded with no sales: a day marker, not a journal entry. */
+  markNoSales(date: string): { ok: true } | { ok: false; message: string };
   /** Restores every business to its sample history, in Owner mode with Thandeka's shop open. */
   reset(): void;
 }
@@ -72,13 +76,13 @@ export function buildBusiness(demo: DemoBusiness, anchorDate: string, saved: Sav
       // A stored command the books no longer accept is dropped rather than breaking the demo.
     }
   }
-  return { version, business: demo.profile, today, anchorDate, book, commands: all, userCommandIds: userIds, times, recordedAt, saved: true, viewing };
+  return { version, business: demo.profile, today, anchorDate, book, commands: all, userCommandIds: userIds, times, recordedAt, noSales: new Map(Object.entries(saved?.noSales ?? {})), saved: true, viewing };
 }
 
 function savedBusiness(s: BooksSnapshot): SavedBusiness {
   const userCommands = s.commands.filter((c) => s.userCommandIds.has(c.id));
   const pick = (m: ReadonlyMap<string, string>) => Object.fromEntries(userCommands.flatMap((c) => (m.has(c.id) ? [[c.id, m.get(c.id)!]] : [])));
-  return { userCommands, times: pick(s.times), recordedAt: pick(s.recordedAt) };
+  return { userCommands, times: pick(s.times), recordedAt: pick(s.recordedAt), noSales: Object.fromEntries(s.noSales) };
 }
 
 function clockNow(now = new Date()): string {
@@ -198,6 +202,17 @@ export function createLocalBackend(): BooksBackend {
         return { ok: false, message: message(e) };
       }
     },
+    markNoSales(date) {
+      const s = this.getSnapshot();
+      if (!s) return { ok: false, message: "Still loading" };
+      if (s.viewing === "mentor") return { ok: false, message: READ_ONLY_MESSAGE };
+      const today = localToday();
+      if (date > today) return { ok: false, message: "That day hasn't happened yet" };
+      if (s.noSales.has(date)) return { ok: true };
+      update({ ...s, version: ++version, noSales: new Map(s.noSales).set(date, `${today}T${clockNow()}`), today });
+      emit();
+      return { ok: true };
+    },
     reset() {
       clearSaved();
       clearDismissals();
@@ -220,6 +235,7 @@ export function useBooks() {
     snapshot,
     preview: books.preview.bind(books),
     execute: books.execute.bind(books),
+    markNoSales: books.markNoSales.bind(books),
     reset: books.reset.bind(books),
     setActiveBusiness: books.setActiveBusiness.bind(books),
     setViewingMode: books.setViewingMode.bind(books),

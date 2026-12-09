@@ -21,7 +21,7 @@ The display rules live in `programmeRow()` and `businessPanel()` (`apps/web/src/
 - **Customer concentration:** flagged when one customer has 30% or more of sales.
 - **Months of cash left:** shown under 6 months.
 - **Finished jobs not invoiced:** a job counts as finished when only its deposit was invoiced 14 or more days ago. The books don't record when a job is finished, so this is an estimate.
-- **Overdue:** invoices more than 30 days old.
+- **Overdue:** invoices more than 30 days old **as at the date the books are complete up to**, not today. A monthly business isn't flagged for payments it simply hasn't entered yet.
 
 ## The four businesses
 
@@ -68,7 +68,10 @@ Mentors tell us most owners catch up weekly or monthly from bank statements, sli
 
 - A business that holds stock is also **Slipping** if its last count is more than **35 days** old. That is 35, not 30, so a monthly count on the 28th never lapses. The opening stock counts as the first count. A business with no stock is never marked down for counts.
 - **New** replaces the other statuses for the first 14 days of the books.
-- "Caught up to" is the latest date the books have entries for. A period is covered when its last trading day is.
+- "Caught up to" counts **trading entries only**: sales, expenses, invoices and payments. Checks such as cash or stock counts never make a business look up to date.
+  - **Daily:** the books are complete up to the day before the first trading day with no sale, looking back up to 30 trading days. A day with no sales can be marked **No sales** (on Home, or on the New sale screen a nudge opens). That is a day marker, not a journal entry.
+  - **Weekly or monthly:** a period counts as recorded once it has at least one trading entry.
+- A cash or stock count that matches the books is still recorded, as a check with no journal entry. It updates the last count date and clears the related nudge ("Cash matches. Count recorded.").
 
 Other figures:
 - **Last recorded:** when the owner last entered anything, whatever date it was for.
@@ -102,6 +105,22 @@ Two more rules:
 - A daily celebration needs at least 60% of the week's trading days recorded.
 
 "Not now" hides a nudge until tomorrow, stored per business in this browser. Reset demo clears it.
+
+## Weekly summary
+
+`summaryFor()` (`apps/web/src/books/summary.ts`) writes up to six plain lines about the last full week (the last full month for a monthly business):
+1. profit
+2. money in and out
+3. the best seller, or the tag with the most profit where tags are used
+4. what customers owe, and what is overdue
+5. cash and bank
+6. the top nudge as a tip
+
+Special cases:
+- A **Stopped** business gets a gentle catch-up message instead.
+- A period that isn't fully recorded says so plainly, rather than showing part of the period as if it were the whole.
+
+Owners see it on the Weekly (or Monthly) summary screen from Home, with Copy and Send on WhatsApp. "Sent every Monday at 7:00" is a preview: nothing is sent yet. Mentors see the same text as **Last summary** in the business panel.
 
 ## "What it's for" tags
 

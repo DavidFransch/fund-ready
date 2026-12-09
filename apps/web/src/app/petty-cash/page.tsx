@@ -1,10 +1,12 @@
 "use client";
 
-import { ArrowDownToLine, HandCoins, Landmark } from "lucide-react";
-import { Fragment, useMemo, useState } from "react";
+import { ArrowDownToLine, Coins, HandCoins, Landmark } from "lucide-react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { newId } from "@/books/ids";
 import { byDay, pettyCash } from "@/books/selectors";
 import { useConfirmedAction } from "@/components/app/confirm";
+import { CountCashSheet } from "@/components/app/count-cash-sheet";
+import { FreshOnEachVisit } from "@/components/app/fresh";
 import { MoneyInput, parseRand } from "@/components/app/inputs";
 import { Amount, DayHeading, Divider, Loading, Panel, Screen, STROKE } from "@/components/app/screen";
 import { OwnerOnly } from "@/components/app/viewing";
@@ -21,6 +23,7 @@ export default function PettyCashPage() {
   const [move, setMove] = useState<Move | null>(null);
   const [amountText, setAmountText] = useState("");
   const [limit, setLimit] = useState(25);
+  const [counting, setCounting] = useState(false);
   const rows = useMemo(() => (snapshot ? pettyCash(snapshot) : []), [snapshot]);
   if (!snapshot) return <Loading />;
 
@@ -56,8 +59,11 @@ export default function PettyCashPage() {
           <Button size="touch" variant="outline" aria-pressed={move === "deposit"} className={cn(move === "deposit" && "border-ink")} onClick={() => setMove(move === "deposit" ? null : "deposit")}>
             <Landmark className="size-[18px]" strokeWidth={STROKE} aria-hidden /> Bank it
           </Button>
-          <Button size="touch" variant="outline" aria-pressed={move === "drawing"} className={cn("col-span-2", move === "drawing" && "border-ink")} onClick={() => setMove(move === "drawing" ? null : "drawing")}>
+          <Button size="touch" variant="outline" aria-pressed={move === "drawing"} className={cn("px-3", move === "drawing" && "border-ink")} onClick={() => setMove(move === "drawing" ? null : "drawing")}>
             <HandCoins className="size-[18px]" strokeWidth={STROKE} aria-hidden /> Take for yourself
+          </Button>
+          <Button size="touch" variant="outline" onClick={() => setCounting(true)}>
+            <Coins className="size-[18px]" strokeWidth={STROKE} aria-hidden /> Count cash
           </Button>
         </div>
         {move && (
@@ -71,6 +77,11 @@ export default function PettyCashPage() {
             </Button>
           </div>
         )}
+        <CountCashSheet open={counting} onOpenChange={setCounting} />
+        {/* A cash-count nudge opens this screen with the count already open (/petty-cash?count=cash). */}
+        <FreshOnEachVisit>
+          <OpenCountFromLink onOpen={() => setCounting(true)} />
+        </FreshOnEachVisit>
         </OwnerOnly>
       </Panel>
 
@@ -165,4 +176,14 @@ export default function PettyCashPage() {
       {sheet}
     </Screen>
   );
+}
+
+/** Opens the Count cash sheet when the address says so, then tidies the address so a refresh doesn't reopen it. */
+function OpenCountFromLink({ onOpen }: { onOpen: () => void }) {
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("count") !== "cash") return;
+    window.history.replaceState(null, "", window.location.pathname);
+    onOpen();
+  }, [onOpen]);
+  return null;
 }

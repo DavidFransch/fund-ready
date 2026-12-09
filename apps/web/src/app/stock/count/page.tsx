@@ -8,6 +8,7 @@ import { stockRows } from "@/books/selectors";
 import { useBooks } from "@/books/store";
 import { useConfirmedAction } from "@/components/app/confirm";
 import { FreshOnEachVisit } from "@/components/app/fresh";
+import { usePrefill } from "@/components/app/prefill";
 import { RadioPills, Stepper } from "@/components/app/inputs";
 import { Divider, FormActions, Loading, NightCard, Panel, Screen } from "@/components/app/screen";
 import { money } from "@/lib/format";
@@ -33,8 +34,15 @@ function CountForm() {
   const { snapshot, preview } = useBooks();
   const [counted, setCounted] = useState<Record<string, number>>({});
   const [reasons, setReasons] = useState<Record<string, Reason>>({});
-  const rows = useMemo(() => (snapshot ? stockRows(snapshot) : []), [snapshot]);
+  // A stock-count nudge opens this for a few best sellers (/stock/count?items=a,b,c).
+  const prefill = usePrefill();
+  const [picked] = useState(() => prefill.get("items")?.split(",").filter(Boolean) ?? []);
+  const [showAll, setShowAll] = useState(false);
+  const all = useMemo(() => (snapshot ? stockRows(snapshot) : []), [snapshot]);
   if (!snapshot) return <Loading />;
+  const few = all.filter((r) => picked.includes(r.id));
+  const quick = few.length > 0 && !showAll;
+  const rows = quick ? few : all;
 
   const changed = rows.filter((r) => counted[r.id] !== undefined && counted[r.id] !== r.qty);
   const cmd: Command | null = changed.length
@@ -76,7 +84,9 @@ function CountForm() {
         </>
       }
     >
-      <p className="-mt-1 px-1 text-[15px] leading-[1.45] text-ink-muted">Count what is on the shelf. Change any number that is different.</p>
+      <p className="-mt-1 px-1 text-[15px] leading-[1.45] text-ink-muted">
+        {quick ? `A quick count of your ${few.length} best sellers. Change any number that is different.` : "Count what is on the shelf. Change any number that is different."}
+      </p>
       <Panel className="flex flex-col">
         {rows.map((r, i) => {
           const value = counted[r.id] ?? r.qty;
@@ -102,6 +112,11 @@ function CountForm() {
           );
         })}
       </Panel>
+      {quick && (
+        <button type="button" onClick={() => setShowAll(true)} className="self-start px-1 text-[15px] font-medium text-brand hover:text-brand-strong">
+          Count every item ({all.length})
+        </button>
+      )}
       {sheet}
     </Screen>
   );

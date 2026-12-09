@@ -5,11 +5,12 @@ import { Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import { effectOn, invoiceText, whatsAppLink } from "@/books/describe";
 import { newId } from "@/books/ids";
-import { nextInvoiceNumber, stockRows } from "@/books/selectors";
+import { backdateRange, nextInvoiceNumber, stockRows } from "@/books/selectors";
 import { useBooks } from "@/books/store";
 import { useConfirmedAction } from "@/components/app/confirm";
-import { Chips, isEmail, TextInput } from "@/components/app/inputs";
+import { Chips, DateInput, isEmail, TextInput } from "@/components/app/inputs";
 import { BasketLines, BasketProfit, BasketTotal, useLineItems } from "@/components/app/line-items";
+import { usePrefill } from "@/components/app/prefill";
 import { FormActions, InfoStrip, Loading, Screen } from "@/components/app/screen";
 import { money } from "@/lib/format";
 
@@ -28,12 +29,17 @@ export function SellForm() {
   const [customer, setCustomer] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  // A catch-up nudge opens this for a missed day (/sell?date=…). Otherwise a sale is always today's.
+  const prefill = usePrefill();
+  const [date, setDate] = useState<string | null>(() => prefill.get("date"));
 
   const rows = useMemo(() => (snapshot ? stockRows(snapshot) : []), [snapshot]);
   const basket = useLineItems(rows);
   if (!snapshot) return <Loading />;
 
   const { priced, unpriced, overStock, total } = basket;
+  const range = backdateRange(snapshot);
+  const day = date && date >= range.min && date <= range.max ? date : snapshot.today;
   const paidNow = method !== null && method !== "credit";
   // Paid now: a receipt. Paid later: the sale is an invoice, numbered like those from the Invoice screen.
   const invoiceNumber = method === "credit" ? nextInvoiceNumber(snapshot) : null;
@@ -58,7 +64,7 @@ export function SellForm() {
       ? {
           kind: "sale",
           id: "sale-preview",
-          date: snapshot.today,
+          date: day,
           paidWith: method ?? "cash",
           lines: basket.saleLines(),
           ...(customer.trim() ? { customer: customer.trim() } : method === "credit" ? { customer: "Customer" } : {}),
@@ -116,6 +122,7 @@ export function SellForm() {
         <BasketLines basket={basket} label="In this sale" emptyLabel="What did you sell?" />
       </div>
 
+      {date !== null && <DateInput label="Date of the sale" value={day} onChange={setDate} min={range.min} max={range.max} />}
       <Chips label="Paid with" options={METHODS} value={method} onChange={setMethod} columns={4} />
       {method === "credit" && <TextInput label="Who will pay?" value={customer} onChange={setCustomer} placeholder="Customer name" />}
       {paidNow && <TextInput label="Email a receipt" type="email" value={email} onChange={setEmail} placeholder="name@example.co.za" hint="Optional. Leave it empty if they don't want one." />}

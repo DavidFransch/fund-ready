@@ -17,6 +17,7 @@ import { SHEET_HANDLE, SHEET_OR_DIALOG } from "./sheet-style";
 /**
  * Count the cash box: type what is there, see the difference from the books, save it.
  * The difference is posted to Cash short or over (a cash_count), so the cash box matches again.
+ * A count that matches is saved too, as a check with no journal entry.
  */
 export function CountCashSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { snapshot, execute } = useBooks();
@@ -35,11 +36,6 @@ export function CountCashSheet({ open, onOpenChange }: { open: boolean; onOpenCh
 
   function save() {
     if (counted === null || diff === null) return;
-    if (diff === 0) {
-      toast.success("Cash counted", { description: "It matches your books. Nothing to change." });
-      close(false);
-      return;
-    }
     const id = newId();
     const r = execute({ kind: "cash_count", id, date: snapshot!.today, expected, counted });
     if (!r.ok) {
@@ -47,6 +43,11 @@ export function CountCashSheet({ open, onOpenChange }: { open: boolean; onOpenCh
       return;
     }
     close(false);
+    // A count that matches is still recorded: it shows the owner checked, and clears the nudge.
+    if (diff === 0) {
+      toast.success("Cash matches. Count recorded.");
+      return;
+    }
     toast.success("Saved", { description: diff < 0 ? `${money(-diff)} short, now in your books.` : `${money(diff)} extra, now in your books.`, action: { label: "See it in the books", onClick: () => router.push(`/accountant?entry=${id}`) } });
   }
 
@@ -68,7 +69,7 @@ export function CountCashSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         </p>
         <div className="flex flex-col gap-2">
           <Button size="primary" disabled={counted === null} onClick={save}>
-            {diff === 0 ? "Done" : "Save count"}
+            Save count
           </Button>
           <Button variant="tertiary" size="touch" onClick={() => close(false)}>
             Cancel

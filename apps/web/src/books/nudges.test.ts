@@ -1,4 +1,4 @@
-import { rand, type Command } from "@app/ledger";
+import { Book, positions, rand, type Command } from "@app/ledger";
 import { describe, expect, it } from "vitest";
 import { DEMO_BUSINESSES, EVERY_DAY, MON_TO_FRI, MON_TO_SAT, PROGRAMME, type BusinessProfile, type DemoBusiness, type Weekday } from "./businesses";
 import { healthOf } from "./health";
@@ -22,7 +22,9 @@ function custom(rhythm: BusinessProfile["rhythm"], tradingDays: readonly Weekday
     items: [],
     generate: () => {
       const { add, result } = seeder("test", "x", []);
-      add({ kind: "opening_balance", date: "2026-08-01", cashBox: rand(500), bank: rand(5000), stock: [] });
+      // The books start the day before the first entry, so there are no empty weeks or months before it.
+      const first = commands.reduce((m, c) => (c.date < m ? c.date : m), "2026-11-02");
+      add({ kind: "opening_balance", date: first, cashBox: rand(500), bank: rand(5000), stock: [] });
       commands.forEach((c) => add(c));
       return result("2026-08-01", "2026-12-31");
     },
@@ -76,27 +78,81 @@ describe("the four sample businesses (9 Dec 2026)", () => {
     expect(href(n[1]!)).toBe("/petty-cash?count=cash");
   });
 
-  it("Lindiwe's farm: a friendly WhatsApp reminder for the overdue FreshWay invoices", () => {
+  it("Lindiwe's farm: November's books are complete, so a celebration (nothing was overdue by 30 Nov)", () => {
     const n = nudges(demo("farm"), today);
+    expect(n).toEqual([expect.objectContaining({ kind: "celebration", title: "November's books are complete.", action: null })]);
+    expect(n[0]!.detail).toMatch(/^You made R[\d ]+ profit\.$/);
+  });
+
+  it("Lindiwe's farm: a friendly WhatsApp reminder when an invoice in its recorded months is overdue", () => {
+    const farm = withUnpaidOctoberInvoice();
+    const n = nudges(farm, today);
     expect(kinds(n)).toEqual(["overdue"]);
-    expect(n[0]!.title).toMatch(/^FreshWay Stores owes R[\d ]+ from November\. Send a friendly reminder\?$/);
+    expect(n[0]!.title).toMatch(/^FreshWay Stores owes R[\d ]+ from October\. Send a friendly reminder\?$/);
     const link = n[0]!.action && "whatsApp" in n[0]!.action ? n[0]!.action.whatsApp : "";
     const text = decodeURIComponent(link.replace("https://wa.me/?text=", ""));
     expect(text).toMatch(/^Hello FreshWay Stores, a friendly reminder from Lindiwe's Fresh Produce\./);
-    expect(text).toMatch(/INV-\d{4} \(\d+ Nov\): R[\d ]+\.\d\d/);
+    expect(text).toMatch(/INV-\d{4} \(\d+ Oct\): R[\d ]+\.\d\d/);
     expect(text).toMatch(/Total: R[\d ]+\.\d\d/);
   });
 
-  it("Lindiwe's farm: November's profit is celebrated when nothing is overdue", () => {
-    const farm = demo("farm");
-    const s = buildBusiness(farm, today, undefined, 1, today);
-    // The retailer has paid everything.
-    const paid = s.commands.flatMap((c): Command[] => (c.kind === "sale" && c.paidWith === "credit" ? [{ kind: "payment_received", id: `p-${c.id}`, date: "2026-11-30", amount: c.lines.reduce((t, l) => t + l.qty * l.unitPrice, 0), into: "bank", invoiceNumber: c.invoiceNumber! }] : []));
-    paid.forEach((c) => s.book.execute(c));
-    const settled = { ...s, commands: [...s.commands, ...paid] };
-    const n = nudgesFor(healthOf(settled), settled, today);
-    expect(n).toEqual([expect.objectContaining({ kind: "celebration", title: "November's books are complete.", action: null })]);
-    expect(n[0]!.detail).toMatch(/^You made R[\d ]+ profit\.$/);
+  it("Lindiwe's farm: invoices waiting for payments not entered yet are not overdue", () => {
+    // Late November invoices are more than 30 days old by mid-January, but the farm is only
+    // complete up to 31 December: their payments may be in January's unentered statement.
+    const n = nudges(demo("farm"), "2027-01-05");
+    expect(kinds(n)).not.toContain("overdue");
+  });
+});
+
+/** The farm, with FreshWay's payment for one early-October invoice taken out. */
+function withUnpaidOctoberInvoice(): DemoBusiness {
+  const farm = demo("farm");
+  return {
+    ...farm,
+    generate: (t) => {
+      const g = farm.generate(t);
+      const invoice = g.commands.find((c) => c.kind === "sale" && c.paidWith === "credit" && c.date.startsWith("2026-10-0"));
+      const drop = g.commands.find((c) => c.kind === "payment_received" && invoice?.kind === "sale" && c.invoiceNumber === invoice.invoiceNumber)!;
+      const book = new Book([]);
+      const commands = g.commands.filter((c) => c !== drop);
+      commands.forEach((c) => book.execute(c));
+      return { ...g, book, commands };
+    },
+  };
+}
+
+describe("a count that matches still counts", () => {
+  /** A business's snapshot on `today`, with extra commands the owner just recorded. */
+  function after(id: string, today: string, extra: (s: ReturnType<typeof buildBusiness>) => Command[]) {
+    const s = buildBusiness(demo(id), today, undefined, 1, today);
+    const cmds = extra(s);
+    const results = cmds.map((c) => s.book.execute(c));
+    const next = { ...s, commands: [...s.commands, ...cmds] };
+    return { s: next, results, health: healthOf(next), nudges: nudgesFor(healthOf(next), next, today) };
+  }
+
+  it("a cash count that matches is recorded with no journal entry and clears the cash nudge", () => {
+    const today = "2026-12-09";
+    const { results, nudges: n, s } = after("naturals", today, (s) => [{ kind: "cash_count", id: "cc", date: today, expected: positions(s.book.entries).cashBox, counted: positions(s.book.entries).cashBox }]);
+    expect(results[0]!.entry).toBeNull();
+    expect(s.commands.at(-1)).toMatchObject({ kind: "cash_count", date: today });
+    expect(kinds(n)).not.toContain("cash-count");
+    // A count is a check, not a trading entry: Ayana is still behind on her sales.
+    expect(kinds(n)).toContain("days-missing");
+  });
+
+  it("a first cash count that matches clears the first-count nudge for good", () => {
+    const today = "2026-12-09";
+    const { nudges: n } = after("mama-tee", today, (s) => [{ kind: "cash_count", id: "cc", date: today, expected: positions(s.book.entries).cashBox, counted: positions(s.book.entries).cashBox }]);
+    expect(kinds(n)).not.toContain("first-cash-count");
+  });
+
+  it("a stock count that matches updates the last count date and clears the stock nudge", () => {
+    const today = "2026-12-27";
+    const { results, health, nudges: n } = after("mama-tee", today, (s) => [{ kind: "stock_count", id: "sc", date: today, counts: [...s.book.levels.values()].slice(0, 3).map((l) => ({ itemId: l.itemId, counted: l.qty })) }]);
+    expect(results[0]!.entry).toBeNull();
+    expect(health.lastStockCountDate).toBe(today);
+    expect(kinds(n)).not.toContain("stock-count");
   });
 });
 

@@ -102,7 +102,7 @@ export function rowText(cmd: Command | undefined, book: Book, entry?: JournalEnt
       return { title: cmd.description || "Other money in", detail: `Other income · ${PAID_FROM_LABEL[cmd.into]}` };
     case "cash_count": {
       const diff = cmd.counted - cmd.expected;
-      return { title: diff < 0 ? `Cash count · ${R(-diff)} short` : `Cash count · ${R(diff)} extra`, detail: "Petty cash" };
+      return { title: diff === 0 ? "Cash count · matches" : diff < 0 ? `Cash count · ${R(-diff)} short` : `Cash count · ${R(diff)} extra`, detail: "Petty cash" };
     }
     case "opening_balance":
       return { title: "Opening balances", detail: "Start of the books" };
@@ -252,7 +252,7 @@ export function outcomes(cmd: Command, entry: JournalEntry | null, book: Book, b
       if (shopUse > 0) out.push({ icon: "cost", label: "Used in the shop (shop supplies)", value: R(shopUse), tone: "ink" });
       if (ownUse > 0) out.push({ icon: "owe", label: "Taken for own use (your shareholder loan)", value: R(ownUse), tone: "ink" });
       if (production > 0) out.push({ icon: "cost", label: "Used in production", value: R(production), tone: "ink" });
-      if (!entry) out.push({ icon: "neutral", label: "Everything matches", value: "Nothing to record", tone: "muted" });
+      if (!entry) out.push({ icon: "neutral", label: "Everything matches", value: "Count recorded, books unchanged", tone: "muted" });
       break;
     }
     case "owner_drawing": {

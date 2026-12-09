@@ -45,8 +45,10 @@ function CountForm() {
   const rows = quick ? few : all;
 
   const changed = rows.filter((r) => counted[r.id] !== undefined && counted[r.id] !== r.qty);
-  const cmd: Command | null = changed.length
-    ? { kind: "stock_count", id: "count-preview", date: snapshot.today, counts: changed.map((r) => ({ itemId: r.id, counted: counted[r.id]!, reason: reasons[r.id] ?? "lost" })) }
+  // Nothing different is still a count worth saving: it's recorded as a check, with no journal entry.
+  const counts = changed.length ? changed : rows;
+  const cmd: Command | null = counts.length
+    ? { kind: "stock_count", id: "count-preview", date: snapshot.today, counts: counts.map((r) => ({ itemId: r.id, counted: counted[r.id] ?? r.qty, reason: reasons[r.id] ?? "lost" })) }
     : null;
   const p = cmd ? preview(cmd) : null;
   const entry = p?.ok ? p.result.entry : null;
@@ -80,7 +82,7 @@ function CountForm() {
             </span>
             <span className="max-w-[120px] text-right text-[13px] leading-snug text-night-muted">{note}</span>
           </NightCard>
-          <FormActions cancelHref="/stock" label="Save count" disabled={!cmd} onClick={() => cmd && check({ ...cmd, id: newId() } as Command)} />
+          <FormActions cancelHref="/stock" label="Save count" disabled={!cmd} onClick={() => cmd && check({ ...cmd, id: newId() } as Command, changed.length ? {} : { saveLabel: "Save count", toast: { title: "Stock matches. Count recorded.", description: "Your stock is as the books say." } })} />
         </>
       }
     >

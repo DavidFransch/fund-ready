@@ -49,6 +49,8 @@ export interface Nudge {
   title: string;
   /** One sentence. */
   detail: string;
+  /** The same nudge as a short tip for the weekly summary, e.g. "count your 3 best sellers, it takes a minute". */
+  tip?: string;
   action: NudgeAction | null;
   /** False: shown in the Nudges list only, never as a Home card. */
   home: boolean;
@@ -86,11 +88,13 @@ function catchUp(h: RecordKeepingHealth, s: BooksSnapshot): Nudge | null {
   const detail = `Your books are complete up to ${shortDay(h.caughtUpTo)}.`;
   if (rhythm === "weekly") {
     const title = n === 1 ? "Catch up last week's books: about 15 minutes." : `Catch up the last ${n} weeks: about 15 minutes a week.`;
-    return { id: `catch-up:${first}`, kind: "catch-up", title, detail, action, home: true };
+    const tip = n === 1 ? "catch up last week's books, it takes about 15 minutes" : `start with the week of ${shortDay(weekStart(first))}, about 15 minutes a week`;
+    return { id: `catch-up:${first}`, kind: "catch-up", title, detail, tip, action, home: true };
   }
   const due = periodRange("month", s.today, -1).from;
   const title = n === 1 ? `${monthName(due)}'s books are due: about 30 minutes.` : `${n} months of books are due: about 30 minutes each.`;
-  return { id: `catch-up:${first}`, kind: "catch-up", title, detail, action, home: true };
+  const tip = n === 1 ? `catch up ${monthName(due)}'s books, it takes about 30 minutes` : `start with ${monthName(first)}, about 30 minutes a month`;
+  return { id: `catch-up:${first}`, kind: "catch-up", title, detail, tip, action, home: true };
 }
 
 function daysMissing(h: RecordKeepingHealth, s: BooksSnapshot): Nudge | null {
@@ -103,6 +107,7 @@ function daysMissing(h: RecordKeepingHealth, s: BooksSnapshot): Nudge | null {
     kind: "days-missing",
     title: `Add ${when}'s sales?`,
     detail: `It takes 30 seconds. ${h.periodsBehind} trading days are waiting.`,
+    tip: `add ${when}'s sales, it takes 30 seconds`,
     action: { label: `Add ${dayName(first)}'s sales`, href: sellOn(first) },
     home: true,
   };
@@ -116,12 +121,12 @@ function cashCount(s: BooksSnapshot): Nudge | null {
   const counts = s.commands.filter((c) => c.kind === "cash_count").map((c) => c.date);
   const action = { label: "Count cash", href: "/petty-cash?count=cash" };
   if (!counts.length) {
-    return { id: "first-cash-count", kind: "first-cash-count", title: "Try your first cash count: it takes a minute.", detail: "Count the cash box and see if it matches your books.", action, home: false, once: true };
+    return { id: "first-cash-count", kind: "first-cash-count", title: "Try your first cash count: it takes a minute.", detail: "Count the cash box and see if it matches your books.", tip: "try your first cash count, it takes a minute", action, home: false, once: true };
   }
   const last = counts.reduce((a, b) => (b > a ? b : a));
   if (last > addDays(s.today, -NUDGES.cashCountDays)) return null;
   const expected = positions(s.book.entries).cashBox;
-  return { id: `cash-count:${last}`, kind: "cash-count", title: `Count today's cash: ${rands(expected)} expected.`, detail: `Your last count was on ${shortDay(last)}.`, action, home: true };
+  return { id: `cash-count:${last}`, kind: "cash-count", title: `Count today's cash: ${rands(expected)} expected.`, detail: `Your last count was on ${shortDay(last)}.`, tip: "count your cash, it takes a minute", action, home: true };
 }
 
 /** Stock items that sold most (by quantity) over the last 30 days, topped up with any stock items. */
@@ -145,6 +150,7 @@ function stockCount(h: RecordKeepingHealth, s: BooksSnapshot): Nudge | null {
     kind: "stock-count",
     title: `Count your ${items.length} best sellers: 1 minute.`,
     detail: `Your last stock count was ${h.daysSinceStockCount} days ago.`,
+    tip: `count your ${items.length} best sellers, it takes a minute`,
     action: { label: "Count stock", href: `/stock/count?items=${items.join(",")}` },
     home: true,
   };
@@ -172,6 +178,7 @@ function overdue(h: RecordKeepingHealth, s: BooksSnapshot): Nudge | null {
     kind: "overdue",
     title: `${customer} owes ${rands(total)} from ${monthName(sorted[0]!.date)}. Send a friendly reminder?`,
     detail: `${sorted.length === 1 ? "1 invoice is" : `${sorted.length} invoices are`} more than ${FLAGS.overdueDays} days old.`,
+    tip: `send ${customer} a friendly reminder about ${rands(total)}`,
     action: { label: "Send on WhatsApp", whatsApp: whatsAppLink("", text) },
     home: true,
   };
@@ -201,6 +208,7 @@ function jobsToBill(s: BooksSnapshot): Nudge[] {
       kind: "job-to-bill" as const,
       title: `${tag} may be ready to invoice the balance.`,
       detail: `Only the ${rands(j.deposit)} deposit is invoiced so far.`,
+      tip: `invoice the balance for ${tag}`,
       action: { label: "Invoice the balance", href: `/invoice?${new URLSearchParams({ ...(j.customer ? { customer: j.customer } : {}), tag })}` },
       home: true,
     }));

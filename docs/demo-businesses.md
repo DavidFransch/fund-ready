@@ -13,7 +13,9 @@ The second Fetola demo shows a programme of four businesses, not just Thandeka's
   - one row per business, worst first, with status, rhythm, last full period, cash and up to two risk flags
 - Clicking a business opens its panel. **Open books (read-only)** shows that business's Home, Stock, Petty cash, Reports and Books under a "Viewing … read-only" banner.
 
-Read-only is enforced in the store, not only by hiding buttons. In Mentor mode `execute()` and `preview()` refuse every command. Recording screens show a read-only notice instead of their form. Switching back to Owner always reopens Thandeka's shop.
+Read-only is enforced in the store, not only by hiding buttons. In Mentor mode `execute()` and `preview()` refuse every command. Recording screens show a read-only notice instead of their form. Switching back to Owner keeps the open business, so a demo can show any business as its owner would see it.
+
+In Owner mode, a **Demo business** picker under "Viewing as" (labelled as a demo-only control) opens any of the four as its owner.
 
 The display rules live in `programmeRow()` and `businessPanel()` (`apps/web/src/books/programme.ts`), with their thresholds in `FLAGS`. Each one is a first guess:
 - **Customer concentration:** flagged when one customer has 30% or more of sales.
@@ -74,6 +76,32 @@ Other figures:
 - **Last complete period:** last month's sales and profit (last week's for a weekly business).
 - **Months of cash left:** cash box plus bank, divided by the average monthly net outflow over the last 90 days. It is empty while more comes in than goes out.
 - **Largest customer share:** the biggest named customer's share of all sales over the last 90 days.
+
+## Nudges
+
+Owners (never mentors) get small, kind nudges in a "For you" block on Home and on a Nudges list (`/nudges`). The rules live in `nudgesFor()` (`apps/web/src/books/nudges.ts`), with every threshold in `NUDGES`. Principles:
+- One small action, one tap, opening the exact screen already filled in.
+- At most 2 cards on Home, the first highlighted.
+- Follow the business's rhythm: closed days and grace days never count.
+- Warm, plain words, and celebrate as often as you flag.
+
+In priority order:
+
+| Nudge | When | Opens |
+|---|---|---|
+| Catch-up due | Weekly or monthly, last period past its grace day | New sale on the first missing day |
+| Days missing | Daily, 2 or more finished trading days with nothing recorded | New sale on that day |
+| Cash count | Daily, takes cash, has counted before, no count for 7 days | Count cash sheet (Petty cash) |
+| Stock count | Holds stock, last count 28 days old or more (health slips at 35) | Count stock with the 3 best sellers |
+| Overdue customer | An invoice more than 30 days old | WhatsApp with a polite reminder listing the invoices |
+| Job ready to bill | Job tags with only a deposit invoiced and no materials for 14 days | New invoice for that customer and job |
+| Celebration | Nothing above applies | No action |
+
+Two more rules:
+- A daily cash business that has **never** counted gets a one-off "Try your first cash count" in the Nudges list only (never on Home); once dismissed or done it doesn't come back.
+- A daily celebration needs at least 60% of the week's trading days recorded.
+
+"Not now" hides a nudge until tomorrow, stored per business in this browser. Reset demo clears it.
 
 ## "What it's for" tags
 

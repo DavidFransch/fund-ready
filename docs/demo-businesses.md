@@ -2,7 +2,24 @@
 
 The second Fetola demo shows a programme of four businesses, not just Thandeka's shop. Each one's history is generated through the ledger (`apps/web/src/books/seeds/`), so every report is real, and the same day always gives the same history. All four are in **Growth Programme 2027 (demo)**. The business names are invented and the programme has no funder branding.
 
-**Reset demo** restores all four and reopens Thandeka's shop. The app still only shows the active business: there is no switcher on screen yet. The store exposes `getAll()` and `setActiveBusiness()` for the programme view (prompt B).
+**Reset demo** restores all four and returns to Owner mode with Thandeka's shop open.
+
+## Viewing as Owner or Mentor
+
+"Viewing as" sits at the bottom of the desktop sidebar, and in the menu on a phone.
+- **Owner** (the default) is Thandeka recording her shop, exactly as before.
+- **Mentor** opens on the **programme view** (`/programme`). It shows:
+  - counts by status
+  - one row per business, worst first, with status, rhythm, last full period, cash and up to two risk flags
+- Clicking a business opens its panel. **Open books (read-only)** shows that business's Home, Stock, Petty cash, Reports and Books under a "Viewing … read-only" banner.
+
+Read-only is enforced in the store, not only by hiding buttons. In Mentor mode `execute()` and `preview()` refuse every command. Recording screens show a read-only notice instead of their form. Switching back to Owner always reopens Thandeka's shop.
+
+The display rules live in `programmeRow()` and `businessPanel()` (`apps/web/src/books/programme.ts`), with their thresholds in `FLAGS`. Each one is a first guess:
+- **Customer concentration:** flagged when one customer has 30% or more of sales.
+- **Months of cash left:** shown under 6 months.
+- **Finished jobs not invoiced:** a job counts as finished when only its deposit was invoiced 14 or more days ago. The books don't record when a job is finished, so this is an estimate.
+- **Overdue:** invoices more than 30 days old.
 
 ## The four businesses
 
@@ -69,4 +86,6 @@ Sales and expenses can carry a short tag: a job, a channel or a crop. It is copi
 
 ## Not modelled yet
 
-VAT, production costing, unbilled work in progress, loans, assets and grants. The business-type screens, programme screen, read-only mode, nudges and weekly summary come in later prompts.
+- **Products used in salon treatments.** These aren't tracked yet, so the Salon tag shows a 100% margin. This is a later item.
+- VAT, production costing, unbilled work in progress, loans, assets and grants.
+- Nudges, the weekly summary, consent settings, business-type screens, real sign-in and roles come in later prompts.

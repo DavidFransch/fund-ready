@@ -1,14 +1,15 @@
 import type { Command } from "@app/ledger";
 import { describe, expect, it } from "vitest";
+import { MAMA_TEE } from "./businesses";
 import { defaultChoice, extraCommand, FEE, INTEREST, sampleStatement } from "./bank";
 import { openInvoices } from "./selectors";
 import { generateSampleBusiness, SAMPLE_CUSTOMER } from "./seed";
 import type { BooksSnapshot } from "./store";
 
 function snapshot(anchorDate: string, extra: Command[] = []): BooksSnapshot {
-  const { book, commands, times } = generateSampleBusiness(anchorDate);
+  const { book, commands, times, recordedAt } = generateSampleBusiness(anchorDate);
   for (const c of extra) book.execute(c);
-  return { version: 1, today: anchorDate, anchorDate, book, commands: [...commands, ...extra], userCommandIds: new Set(extra.map((c) => c.id)), times, saved: true };
+  return { version: 1, business: MAMA_TEE, today: anchorDate, anchorDate, book, commands: [...commands, ...extra], userCommandIds: new Set(extra.map((c) => c.id)), times, recordedAt, saved: true };
 }
 
 describe("bank statement preview", () => {

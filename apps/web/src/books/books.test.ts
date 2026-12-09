@@ -57,6 +57,23 @@ describe("sample business", () => {
     expect(sample.commands.every((c) => /^\d\d:\d\d$/.test(sample.times.get(c.id) ?? ""))).toBe(true);
   });
 
+  // Fingerprints taken before the four-business refactor: Thandeka's history must never change,
+  // because the demo script's numbers (R176, R60, R44, R85, R500) depend on it.
+  it("generates exactly the same history as before the other businesses were added", async () => {
+    const { createHash } = await import("node:crypto");
+    const fingerprint = (d: string) => {
+      const s = generateSampleBusiness(d);
+      return [s.commands.length, createHash("sha256").update(JSON.stringify(s.commands)).digest("hex"), createHash("sha256").update(JSON.stringify([...s.times])).digest("hex")];
+    };
+    expect(fingerprint("2026-11-30")).toEqual([258, "7dde7d7e2a902241b55bd64df0cec6dc27b651ad6cd3ee2fdebb5e1e49a8e6c1", "ec6acc31cd534aad337213d270c1b415eb4578fb7ae92c846af42d4b595013c9"]);
+    expect(fingerprint("2026-12-09")).toEqual([165, "a6fc79fd38c6c08e00be3da4a17bbd5cdc99824bf92fc761f2223924e0656861", "fb066ed1f30120cc5e6f9bb08ed22718a441d547f8473ab28e66e49eab61d21b"]);
+    expect(fingerprint("2027-01-15")).toEqual([196, "3a9ba4611e2d342e1d4d0783f030cd34d5ac3f45228b2ead6c5a33bac065d000", "d293a5ead310b892d0f4cc60be60a54957c21d6f5b92907180b0a48814637f76"]);
+  });
+
+  it("records every entry on the day it happened", () => {
+    expect(sample.commands.every((c) => sample.recordedAt.get(c.id) === `${c.date}T${sample.times.get(c.id)}`)).toBe(true);
+  });
+
   it("is deterministic for the same day and works for any day of the month", () => {
     expect(generateSampleBusiness(today).commands).toEqual(sample.commands);
     for (const d of ["2026-11-01", "2026-12-02", "2027-01-15", "2026-11-27"]) {

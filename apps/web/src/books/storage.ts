@@ -1,31 +1,60 @@
 import type { Command } from "@app/ledger";
 
 /**
- * Persistence for the browser demo. Only the user's own commands are stored; the
- * sample business is rebuilt from `anchorDate`. Every access is guarded: private
- * windows, blocked storage or quota errors must never break the app.
+ * Persistence for the browser demo. Only the user's own commands are stored, per business; the
+ * sample businesses are rebuilt from `anchorDate`. Every access is guarded: private windows,
+ * blocked storage or quota errors must never break the app.
  */
 
 const KEY = "fetola-demo";
-export const STORAGE_VERSION = 1;
+export const STORAGE_VERSION = 2;
+
+export interface SavedBusiness {
+  userCommands: Command[];
+  /** Clock time ("HH:MM") each of the user's commands was recorded. */
+  times?: Record<string, string>;
+  /** When each of the user's commands was recorded ("YYYY-MM-DDTHH:MM"). */
+  recordedAt?: Record<string, string>;
+}
 
 export interface SavedDemo {
   version: number;
   anchorDate: string;
+  activeBusinessId: string;
+  businesses: Record<string, SavedBusiness>;
+}
+
+/** Version 1 held one business (Thandeka's shop). */
+interface SavedDemoV1 {
+  version: 1;
+  anchorDate: string;
   userCommands: Command[];
-  /** Clock time ("HH:MM") each of the user's commands was recorded. */
   times?: Record<string, string>;
+}
+
+const V1_BUSINESS_ID = "mama-tee";
+
+function migrate(parsed: unknown): SavedDemo | null {
+  const v = parsed as Partial<Omit<SavedDemo, "version"> & Omit<SavedDemoV1, "version">> & { version?: number } | null;
+  if (typeof v?.anchorDate !== "string") return null;
+  if (v.version === 1 && Array.isArray(v.userCommands)) {
+    return {
+      version: STORAGE_VERSION,
+      anchorDate: v.anchorDate,
+      activeBusinessId: V1_BUSINESS_ID,
+      businesses: { [V1_BUSINESS_ID]: { userCommands: v.userCommands, ...(v.times ? { times: v.times } : {}) } },
+    };
+  }
+  if (v.version !== STORAGE_VERSION || typeof v.activeBusinessId !== "string" || typeof v.businesses !== "object" || !v.businesses) return null;
+  if (!Object.values(v.businesses).every((b) => Array.isArray(b?.userCommands))) return null;
+  return v as SavedDemo;
 }
 
 export function readSaved(): SavedDemo | null {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as SavedDemo;
-    if (parsed?.version !== STORAGE_VERSION || typeof parsed.anchorDate !== "string" || !Array.isArray(parsed.userCommands)) {
-      return null;
-    }
-    return parsed;
+    return migrate(JSON.parse(raw));
   } catch {
     return null;
   }

@@ -11,6 +11,9 @@ import {
   type Item,
   type SaleLine,
 } from "@app/ledger";
+import { dayOfWeek, rng, seedUuid, type CommandInput, type SampleBusiness } from "./seeds/kit";
+
+export { seedUuid, type SampleBusiness };
 
 /**
  * Deterministic sample business for the demo, built through the ledger so it can
@@ -58,58 +61,6 @@ export const ITEMS: Item[] = SAMPLE_ITEMS.map((i) => ({
   ...(i.reorderLevel != null ? { reorderLevel: i.reorderLevel } : {}),
 }));
 
-/** cyrb53 string hash: small, fast and good enough to seed a demo. */
-function hash(str: string, seed = 0): number {
-  let h1 = 0xdeadbeef ^ seed;
-  let h2 = 0x41c6ce57 ^ seed;
-  for (let i = 0; i < str.length; i++) {
-    const ch = str.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
-}
-
-/** Small seeded random generator so the demo is identical every time. */
-function rng(seed: string) {
-  let a = hash(seed) >>> 0;
-  const next = () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  return {
-    next,
-    int: (min: number, max: number) => min + Math.floor(next() * (max - min + 1)),
-    chance: (p: number) => next() < p,
-  };
-}
-
-/** Deterministic UUID (v4 layout) from a string. */
-export function seedUuid(name: string): string {
-  const h = [0, 1, 2, 3].map((i) => hash(name, i).toString(16).padStart(14, "0").slice(-8)).join("");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
-}
-
-/** A command without its id (distributes over the union so each kind keeps its fields). */
-type CommandInput = Command extends infer C ? (C extends Command ? Omit<C, "id"> : never) : never;
-
-const dayOfWeek = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay(); // 0 = Sunday
-
-export interface SampleBusiness {
-  book: Book;
-  commands: Command[];
-  start: string;
-  end: string;
-  /** Commands the ledger refused while generating; should always be zero. */
-  rejected: number;
-  /** Time of day each command was recorded ("HH:MM"), for display. */
-  times: Map<string, string>;
-}
-
 /**
  * History from the first day of last month up to the day before `today`,
  * so "today" is empty for the demo and this week / this month have data.
@@ -125,6 +76,8 @@ export function generateSampleBusiness(today: string): SampleBusiness {
   // Times come from their own generator so they never change the sample history itself.
   const clock = rng(`mama-tee-times:${today}`);
   const times = new Map<string, string>();
+  // Thandeka records every sale as it happens.
+  const recordedAt = new Map<string, string>();
   let day = "";
   let minutes = 0;
 
@@ -138,7 +91,9 @@ export function generateSampleBusiness(today: string): SampleBusiness {
         minutes = 7 * 60 + clock.int(0, 25);
       }
       minutes = Math.min(20 * 60 + 30, minutes + clock.int(6, 50));
-      times.set(full.id, `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`);
+      const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+      times.set(full.id, time);
+      recordedAt.set(full.id, `${full.date}T${time}`);
       return true;
     } catch {
       rejected++;
@@ -238,5 +193,5 @@ export function generateSampleBusiness(today: string): SampleBusiness {
     add({ kind: "expense", date: end, amount: cost, category: "stock", paidFrom: "cash", supplier: SUPPLIERS.wholesaler, stockLines: [{ itemId: HERO_ITEM, qty: q, cost }] });
   }
 
-  return { book, commands, start, end, rejected, times };
+  return { book, commands, start, end, rejected, times, recordedAt };
 }

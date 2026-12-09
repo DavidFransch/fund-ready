@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { Divider, Panel, STROKE } from "./screen";
 import { markBooksOpened } from "./viewing";
 
-export const TONE_TEXT = { positive: "text-positive", negative: "text-negative", brand: "text-brand", ink: "text-ink", muted: "text-ink-muted" } as const;
+export const TONE_TEXT = { positive: "text-positive", warning: "text-warning", negative: "text-negative", brand: "text-brand", ink: "text-ink", muted: "text-ink-muted" } as const;
 
 function Row({ label, value, tone = "ink" }: { label: string; value: string; tone?: keyof typeof TONE_TEXT }) {
   return (
@@ -78,7 +78,7 @@ export function BusinessPanelSheet({ open, onOpenChange, snapshot, row, panel }:
               <Divider />
               <Row label="Profit" value={rands(panel.period.profit)} tone={panel.period.profit < 0 ? "negative" : "ink"} />
               <Divider />
-              <Row label="Margin" value={panel.period.margin === null ? "No sales" : percent(panel.period.margin)} />
+              <Row label="Profit margin" value={panel.period.margin === null ? "No sales" : percent(panel.period.margin)} />
               {panel.period.topTags.length > 0 && (
                 <>
                   <Divider />

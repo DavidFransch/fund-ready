@@ -26,6 +26,9 @@
   --color-positive: #12764f;
   --color-negative: #b4401a;
   --color-negative-tint: #fbede6;
+  /* "Slipping": amber that passes WCAG AA as text on white (5.8:1), its tint and panels. */
+  --color-warning: #8f5a00;
+  --color-warning-tint: #fbf1dc;
 
   --color-night: #0e1f18;
   --color-night-raised: #17302a;

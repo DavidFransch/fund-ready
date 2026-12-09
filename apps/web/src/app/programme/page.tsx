@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 const KPIS: { status: HealthStatus; tone: keyof typeof TONE_TEXT }[] = [
   { status: "Up to date", tone: "positive" },
-  { status: "Slipping", tone: "negative" },
+  { status: "Slipping", tone: "warning" },
   { status: "Stopped", tone: "negative" },
   { status: "New", tone: "brand" },
 ];

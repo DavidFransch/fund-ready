@@ -22,12 +22,12 @@ export const FLAGS = {
   maxFlags: 2,
 } as const;
 
-export type Tone = "positive" | "negative" | "brand" | "ink" | "muted";
+export type Tone = "positive" | "warning" | "negative" | "brand" | "ink" | "muted";
 
 export const TYPE_LABEL: Record<BusinessType, string> = { retail: "Retail", services: "Services", agriculture: "Agriculture", manufacturing: "Manufacturing" };
 export const RHYTHM_LABEL: Record<Rhythm, string> = { daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
 
-const STATUS_TONE: Record<HealthStatus, Tone> = { "Up to date": "positive", Slipping: "negative", Stopped: "negative", New: "brand" };
+const STATUS_TONE: Record<HealthStatus, Tone> = { "Up to date": "positive", Slipping: "warning", Stopped: "negative", New: "brand" };
 /** Worst first. */
 const STATUS_RANK: Record<HealthStatus, number> = { Stopped: 0, Slipping: 1, New: 2, "Up to date": 3 };
 

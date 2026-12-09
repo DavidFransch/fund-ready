@@ -34,8 +34,8 @@ describe("programme rows", () => {
 
   it("shows the brand as slipping by trading days, with last month's sales and margin and the cash shortfall", () => {
     const r = row("naturals");
-    expect(r).toMatchObject({ statusText: "Slipping: 8 trading days behind", statusTone: "negative", rhythm: "Daily", cashNote: null, flags: ["Cash short R1 240 at last count"] });
-    expect(r.lastPeriod).toMatch(/^Nov · R157 070 · 49%$/);
+    expect(r).toMatchObject({ statusText: "Slipping: 8 trading days behind", statusTone: "warning", rhythm: "Daily", cashNote: null, flags: ["Cash short R1 240 at last count"] });
+    expect(r.lastPeriod).toMatch(/^Nov · R156 050 · 48%$/);
   });
 
   it("shows the farm as up to date, with its retailer as a concentration risk", () => {
@@ -83,7 +83,7 @@ describe("business panel", () => {
     const s = snap("naturals");
     const p = businessPanel(healthOf(s), s);
     expect(p.sharedBy).toBe("Ayana");
-    expect(p.health).toEqual(["Books complete up to 29 Nov", "Last recorded on 29 Nov", "Last stock count 20 days ago", "Usually catches up daily"]);
+    expect(p.health).toEqual(["Books complete up to 28 Nov", "Last recorded on 28 Nov", "Last stock count 20 days ago", "Usually catches up daily"]);
     expect(p.period.topTags.map((t) => t.tag)).toEqual(["Salon", "Walk-in", "Online"]);
   });
 

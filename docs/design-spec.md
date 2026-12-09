@@ -30,6 +30,8 @@ Replace the tokens in `apps/web/src/app/globals.css` with these (keep names sema
 | `--color-positive` | `#12764F` | Money in, "Balanced" |
 | `--color-negative` | `#B4401A` | Money out, losses, "short" |
 | `--color-negative-tint` | `#FBEDE6` | Negative icon tile, "Lost or stolen" selected |
+| `--color-warning` | `#8F5A00` | "Slipping" status text (5.8:1 on white, 5.3:1 on panel) |
+| `--color-warning-tint` | `#FBF1DC` | Background behind warning text, if needed |
 | `--color-night` | `#0E1F18` | Dark balance card / count result card |
 | `--color-night-raised` | `#17302A` | Tiles inside the dark card |
 | `--color-night-line` | `#23392F` | Divider inside the dark card |
@@ -72,6 +74,7 @@ Contrast: all text/background pairs above meet WCAG AA at their used sizes.
   white/neutral for stock), title 15/500, secondary 13 muted, amount right 15/600 coloured by
   direction (in = positive with "+", out = negative with "−", neutral = ink).
 - **Status** is coloured text, not badges, except the small "Balanced" pill and margin pill.
+  Record-keeping health: "Up to date" positive, "Slipping" warning, "Stopped" negative, "New" brand.
 - **Dark balance card** (Home): label, big figure, two raised tiles (Petty cash, Bank), divider,
   "This week" with lime money-in and white money-out.
 - **Info strip**: brand tint background, brand-strong text, icon left, one sentence.

@@ -4,7 +4,9 @@ import { AlertTriangle, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PROGRAMME } from "@/books/businesses";
 import { healthOf, type HealthStatus } from "@/books/health";
+import { nudgesFor } from "@/books/nudges";
 import { businessPanel, byWorstFirst, programmeRow, rands, type ProgrammeRow } from "@/books/programme";
+import { summaryFor } from "@/books/summary";
 import { useAllBooks, useBooks } from "@/books/store";
 import { BusinessPanelSheet, TONE_TEXT } from "@/components/app/business-panel";
 import { DemoMenu } from "@/components/app/demo-menu";
@@ -58,7 +60,8 @@ export default function ProgrammePage() {
       all
         ?.map((s) => {
           const health = healthOf(s);
-          return { snapshot: s, health, row: programmeRow(health, s), panel: businessPanel(health, s) };
+          // Mentors see the summary the owner was sent (including its tip), never the nudge cards themselves.
+          return { snapshot: s, health, row: programmeRow(health, s), panel: businessPanel(health, s), summary: summaryFor(s, health, nudgesFor(health, s)) };
         })
         .sort(byWorstFirst) ?? [],
     [all],
@@ -154,7 +157,7 @@ export default function ProgrammePage() {
         ))}
       </section>
 
-      <BusinessPanelSheet open={panelOpen && !!open} onOpenChange={setPanelOpen} snapshot={open?.snapshot ?? null} row={open?.row ?? null} panel={open?.panel ?? null} />
+      <BusinessPanelSheet open={panelOpen && !!open} onOpenChange={setPanelOpen} snapshot={open?.snapshot ?? null} row={open?.row ?? null} panel={open?.panel ?? null} summary={open?.summary ?? null} />
     </Screen>
   );
 }

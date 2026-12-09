@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { Fragment } from "react";
 import { percent, rands, RHYTHM_LABEL, TYPE_LABEL, type BusinessPanel as PanelData, type ProgrammeRow } from "@/books/programme";
 import { useAllBooks, type BooksSnapshot } from "@/books/store";
+import type { Summary } from "@/books/summary";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { Divider, Panel, STROKE } from "./screen";
+import { SummaryBubble } from "./summary-bubble";
 import { markBooksOpened } from "./viewing";
 
 export const TONE_TEXT = { positive: "text-positive", warning: "text-warning", negative: "text-negative", brand: "text-brand", ink: "text-ink", muted: "text-ink-muted" } as const;
@@ -32,7 +34,21 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 /** One business, for a mentor: a side panel on desktop, a full-screen sheet on phone. */
-export function BusinessPanelSheet({ open, onOpenChange, snapshot, row, panel }: { open: boolean; onOpenChange: (o: boolean) => void; snapshot: BooksSnapshot | null; row: ProgrammeRow | null; panel: PanelData | null }) {
+export function BusinessPanelSheet({
+  open,
+  onOpenChange,
+  snapshot,
+  row,
+  panel,
+  summary,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  snapshot: BooksSnapshot | null;
+  row: ProgrammeRow | null;
+  panel: PanelData | null;
+  summary: Summary | null;
+}) {
   const { setActiveBusiness } = useAllBooks();
   const router = useRouter();
   return (
@@ -95,6 +111,13 @@ export function BusinessPanelSheet({ open, onOpenChange, snapshot, row, panel }:
               <Divider />
               <Row label="Overdue more than 30 days" value={rands(panel.overdue)} tone={panel.overdue > 0 ? "negative" : "ink"} />
             </Section>
+
+            {summary && (
+              <section className="flex flex-col gap-2">
+                <h3 className="px-1 text-[13px] font-semibold text-ink-muted">Last summary</h3>
+                <SummaryBubble summary={summary} className="self-stretch" />
+              </section>
+            )}
 
             <Button
               size="primary"

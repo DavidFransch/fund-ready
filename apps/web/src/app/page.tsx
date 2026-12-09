@@ -1,7 +1,7 @@
 "use client";
 
 import { addDays } from "@app/ledger";
-import { ArrowDownLeft, ArrowUpRight, ClipboardCheck, Landmark, Plus, ReceiptText, ShoppingBag, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, MessageSquareText, ClipboardCheck, Landmark, Plus, ReceiptText, ShoppingBag, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 import { formatDay, periodRange } from "@/books/dates";
@@ -171,6 +171,17 @@ export default function HomePage() {
             <NudgeCard key={n.id} nudge={n} highlighted={i === 0} onDismiss={() => nudges.dismiss(n.id)} />
           ))}
         </section>
+      )}
+
+      {!mentor && (
+        <Link href="/summary" className="flex items-center gap-3 rounded-2xl bg-panel px-3.5 py-3 hover:bg-panel-strong">
+          <MessageSquareText className="size-5 shrink-0 text-brand" strokeWidth={STROKE} aria-hidden />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-[15px] font-semibold">{business.rhythm === "monthly" ? "Monthly summary" : "Weekly summary"}</span>
+            <span className="text-[13px] text-ink-muted">{business.rhythm === "monthly" ? "Last month in a few lines" : "Last week in a few lines"}</span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-ink-faint" strokeWidth={STROKE} aria-hidden />
+        </Link>
       )}
 
       <section aria-label="Today" className="mt-1.5 flex flex-col gap-2.5">

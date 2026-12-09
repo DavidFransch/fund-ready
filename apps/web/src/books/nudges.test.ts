@@ -143,6 +143,17 @@ describe("dates, rhythms and grace days", () => {
   });
 });
 
+describe("celebrations", () => {
+  it("celebrates a daily business only when most of the week is recorded", () => {
+    const b = (days: string[]) => custom("daily", MON_TO_SAT, [...salesEvery("2026-11-02", "2026-11-28", MON_TO_SAT), ...days.map((d) => sale(d))]);
+    // Thursday 10 Dec: Mon–Wed have finished.
+    expect(nudges(b(["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-07", "2026-12-08", "2026-12-09"]), "2026-12-10")[0]).toMatchObject({ kind: "celebration", title: "3 of 3 trading days recorded this week. Nice work." });
+    // A count today, after a gap, doesn't earn "1 of 4. Nice work".
+    const gap = custom("daily", MON_TO_SAT, [...salesEvery("2026-11-02", "2026-12-05", MON_TO_SAT), { kind: "cash_count", date: "2026-12-10", expected: rand(500), counted: rand(490) }]);
+    expect(kinds(nudges(gap, "2026-12-10"))).not.toContain("celebration");
+  });
+});
+
 describe("Not now", () => {
   const n = nudges(demo("steel"), "2026-12-09");
 

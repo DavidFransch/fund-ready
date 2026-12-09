@@ -34,6 +34,8 @@ export const NUDGES = {
   overdueDays: 30,
   /** A job whose latest materials are older than this may be finished. */
   jobMaterialsDays: 14,
+  /** A daily business is celebrated when at least this share of the week's trading days is recorded. */
+  celebrateDailyShare: 0.6,
   /** Cards on Home; the first is highlighted. */
   homeCards: 2,
 } as const;
@@ -217,7 +219,7 @@ function celebration(h: RecordKeepingHealth, s: BooksSnapshot): Nudge | null {
     const lastWeek = !days.length;
     if (lastWeek) days = tradingDays(addDays(weekStart(s.today), -7), addDays(weekStart(s.today), -1), open);
     const recorded = days.filter((d) => dates.has(d)).length;
-    if (!days.length || recorded === 0) return null;
+    if (!days.length || recorded / days.length < NUDGES.celebrateDailyShare) return null;
     return { id: `celebrate:week:${weekStart(s.today)}`, kind: "celebration", title: `${recorded} of ${days.length} trading ${days.length === 1 ? "day" : "days"} recorded ${lastWeek ? "last week" : "this week"}. Nice work.`, detail: "Keeping up a little every day makes month end easy.", action: null, home: true };
   }
   if (rhythm === "weekly") {

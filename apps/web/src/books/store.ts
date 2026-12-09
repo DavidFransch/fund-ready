@@ -1,6 +1,7 @@
 import { LedgerError, post, type Book, type Command, type PostingResult } from "@app/ledger";
 import { useSyncExternalStore } from "react";
 import { localToday } from "./dates";
+import { clearDismissals } from "./nudge-dismissals";
 import { DEFAULT_BUSINESS_ID, DEMO_BUSINESSES, demoBusiness, type BusinessProfile, type DemoBusiness } from "./businesses";
 import { clearSaved, readSaved, writeSaved, type SavedBusiness, type SavedDemo, type ViewingMode } from "./storage";
 
@@ -199,6 +200,7 @@ export function createLocalBackend(): BooksBackend {
     },
     reset() {
       clearSaved();
+      clearDismissals();
       activeId = DEFAULT_BUSINESS_ID;
       viewing = "owner";
       buildAll(localToday(), null);

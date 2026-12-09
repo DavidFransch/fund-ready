@@ -10,6 +10,7 @@ import { useBooks } from "@/books/store";
 import { ActivityList } from "@/components/app/activity";
 import { DemoMenu } from "@/components/app/demo-menu";
 import { Amount, Loading, Logo, NightCard, Panel, Screen, STROKE } from "@/components/app/screen";
+import { NudgeCard, useNudges } from "@/components/app/nudges";
 import { OwnerOnly, useMentorLanding } from "@/components/app/viewing";
 import { Button } from "@/components/ui/button";
 import { money } from "@/lib/format";
@@ -36,6 +37,7 @@ function OwedTile({ href, mentor, children }: { href: string; mentor: boolean; c
 export default function HomePage() {
   const { snapshot } = useBooks();
   const leaving = useMentorLanding();
+  const nudges = useNudges();
   const data = useMemo(() => {
     if (!snapshot) return null;
     // A rolling week, so Monday morning (and a freshly reset demo) is never an empty card.
@@ -149,6 +151,20 @@ export default function HomePage() {
           <span className="text-[17px] font-semibold">{money(h.owedToSuppliers)}</span>
         </OwedTile>
       </div>
+
+      {!mentor && nudges.home.length > 0 && (
+        <section aria-label="For you" className="mt-1.5 flex flex-col gap-2.5">
+          <div className="flex items-baseline justify-between px-1">
+            <h2 className="text-[15px] font-semibold">For you</h2>
+            <Link href="/nudges" className="text-[13px] font-medium text-brand hover:text-brand-strong">
+              See all ({nudges.visible.length})
+            </Link>
+          </div>
+          {nudges.home.map((n, i) => (
+            <NudgeCard key={n.id} nudge={n} highlighted={i === 0} onDismiss={() => nudges.dismiss(n.id)} />
+          ))}
+        </section>
+      )}
 
       <section aria-label="Today" className="mt-1.5 flex flex-col gap-2.5">
         <div className="flex items-baseline justify-between px-1">

@@ -70,7 +70,7 @@ export function CountCashSheet({ open, onOpenChange }: { open: boolean; onOpenCh
           <Button size="primary" disabled={counted === null} onClick={save}>
             {diff === 0 ? "Done" : "Save count"}
           </Button>
-          <Button variant="ghost" size="touch" onClick={() => close(false)}>
+          <Button variant="tertiary" size="touch" onClick={() => close(false)}>
             Cancel
           </Button>
         </div>

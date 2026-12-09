@@ -61,9 +61,11 @@ describe("cash count", () => {
     expect(netBalances(book.entries).get(ACC.cashShortages)).toBe(-rand(10));
   });
 
-  it("refuses a count that matches the books", () => {
+  it("records a count that matches the books as a check, with no journal entry", () => {
     const book = nomsasBook();
-    expect(() => book.execute({ kind: "cash_count", id: "cc1", date: "2026-09-05", expected: rand(1000), counted: rand(1000) })).toThrow(LedgerError);
+    const r = book.execute({ kind: "cash_count", id: "cc1", date: "2026-09-05", expected: rand(1000), counted: rand(1000) });
+    expect(r.entry).toBeNull();
+    expect(positions(book.entries).cashBox).toBe(rand(1000));
   });
 });
 

@@ -158,7 +158,8 @@ export interface OwnerDrawing {
 
 /**
  * Counting the cash box. `expected` is what the books say should be there (the screen shows
- * it before the count); the difference is posted to Cash short or over.
+ * it before the count); the difference is posted to Cash short or over. A count that matches
+ * posts nothing but is still a recorded check.
  */
 export interface CashCount {
   kind: "cash_count";
@@ -537,7 +538,8 @@ function postCashCount(cmd: CashCount): PostingResult {
   assertCents(cmd.counted, "Counted cash");
   if (cmd.counted < 0) throw new LedgerError("Counted cash cannot be negative");
   const diff = cmd.counted - cmd.expected;
-  if (diff === 0) throw new LedgerError("The count matches the books: nothing to record");
+  // A count that matches is still a check worth keeping: the command is recorded, with no entry.
+  if (diff === 0) return { entry: null, movements: [] };
   const short = diff < 0;
   const entry = makeEntry({
     id: cmd.id,

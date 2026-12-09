@@ -7,7 +7,7 @@ import { NATURALS_CASH_SHORT } from "./seeds/naturals";
 import { buildBusiness } from "./store";
 
 /** A Wednesday, a Monday, a Sunday, the 1st, the 8th (end of the monthly grace), mid-month and a few more. */
-const ANCHORS = ["2026-12-09", "2026-12-07", "2026-12-13", "2027-01-01", "2027-01-08", "2027-01-15", "2027-03-04", "2027-05-28", "2027-07-31", "2027-10-20"];
+const ANCHORS = ["2026-12-16", "2026-12-09", "2026-12-07", "2026-12-13", "2027-01-01", "2027-01-08", "2027-01-15", "2027-03-04", "2027-05-28", "2027-07-31", "2027-10-20"];
 
 const EXPECTED: Record<string, HealthStatus> = { "mama-tee": "Up to date", steel: "Stopped", naturals: "Slipping", farm: "Up to date" };
 
@@ -90,6 +90,8 @@ describe("their stories", () => {
       expect(counts).toHaveLength(1);
       const count = counts[0]!;
       expect(count.kind === "cash_count" && count.expected - count.counted).toBe(NATURALS_CASH_SHORT);
+      // Always on a trading day (Mon–Sat): ten days ago, or the Saturday before when that was a Sunday.
+      expect(new Date(`${count.date}T00:00:00Z`).getUTCDay(), today).not.toBe(0);
       expect(netBalances(s.book.entries).get(ACC.cashShortages)).toBe(rand(1240));
       const h = healthOf(s);
       expect(h.caughtUpTo! >= count.date).toBe(true);

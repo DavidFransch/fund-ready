@@ -49,7 +49,9 @@ export function generateNaturals(today: string): SampleBusiness {
   const { book, add, result } = seeder("naturals", today, NATURALS_ITEMS);
   const r = rng(`naturals:${today}`);
   const start = firstDayOfMonth(addMonths(monthOf(today), -3));
-  const lastCatchUp = addDays(today, -10);
+  // Ten days ago, moved back to the Saturday when that is a Sunday (closed), so the cash count is on a trading day.
+  const tenDaysAgo = addDays(today, -10);
+  const lastCatchUp = dayOfWeek(tenDaysAgo) === 0 ? addDays(tenDaysAgo, -1) : tenDaysAgo;
   const qty = (id: string) => book.level(id).qty;
   const cash = () => positions(book.entries).cashBox;
   // Monthly stock counts, the last one about 20 days ago (moved off a Sunday).

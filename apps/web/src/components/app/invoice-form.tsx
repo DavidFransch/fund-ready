@@ -4,7 +4,6 @@ import { ACC, type Command } from "@app/ledger";
 import { Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import { effectOn, invoiceText, whatsAppLink } from "@/books/describe";
-import { BUSINESS } from "@/books/seed";
 import { newId } from "@/books/ids";
 import { nextInvoiceNumber, stockRows } from "@/books/selectors";
 import { useBooks } from "@/books/store";
@@ -74,7 +73,7 @@ export function InvoiceForm() {
             check(
               { ...cmd, id: newId() } as Command,
               {
-                whatsApp: whatsAppLink(phone, invoiceText(cmd, BUSINESS.name)),
+                whatsApp: whatsAppLink(phone, invoiceText(cmd, snapshot.business.name)),
                 ...(sendTo
                   ? {
                     saveLabel: "Save and send invoice",

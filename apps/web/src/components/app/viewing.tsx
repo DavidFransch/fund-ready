@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowLeft, Eye } from "lucide-react";
+import { ArrowLeft, ChevronDown, Eye } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { DEMO_BUSINESSES } from "@/books/businesses";
 import { useBooks, type ViewingMode } from "@/books/store";
 import { cn } from "@/lib/utils";
 import { Panel, STROKE } from "./screen";
@@ -42,7 +43,7 @@ const MODES: { value: ViewingMode; label: string }[] = [
 
 /** "Viewing as: Owner / Mentor". Owner records; Mentor sees the programme, read-only. */
 export function ViewingAsControl({ className, onChange }: { className?: string; onChange?: () => void }) {
-  const { snapshot, setViewingMode } = useBooks();
+  const { snapshot, setViewingMode, setActiveBusiness } = useBooks();
   const router = useRouter();
   const current = snapshot?.viewing ?? "owner";
   return (
@@ -74,6 +75,29 @@ export function ViewingAsControl({ className, onChange }: { className?: string; 
           </button>
         ))}
       </div>
+      {current === "owner" && snapshot && (
+        <label className="mt-1.5 flex flex-col gap-1.5">
+          <span className="px-1 text-xs font-medium text-ink-muted">Demo business (demo only)</span>
+          <span className="relative">
+            <select
+              value={snapshot.business.id}
+              onChange={(e) => {
+                setActiveBusiness(e.target.value);
+                onChange?.();
+                router.push("/");
+              }}
+              className="h-10 w-full appearance-none rounded-[12px] border border-input-border bg-page pr-9 pl-3 text-sm font-medium text-ink"
+            >
+              {DEMO_BUSINESSES.map((b) => (
+                <option key={b.profile.id} value={b.profile.id}>
+                  {b.profile.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-ink-muted" strokeWidth={STROKE} aria-hidden />
+          </span>
+        </label>
+      )}
     </div>
   );
 }

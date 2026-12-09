@@ -73,12 +73,12 @@ describe("demo store", () => {
     expect(reloaded.getSnapshot()!.viewing).toBe("mentor");
   });
 
-  it("goes back to Thandeka's shop, and can record again, when switched back to Owner", () => {
+  it("keeps the open business, and can record again, when switched back to Owner", () => {
     const books = createLocalBackend();
     books.setViewingMode("mentor");
     books.setActiveBusiness("farm");
     books.setViewingMode("owner");
-    expect(books.getSnapshot()!.business.id).toBe(DEFAULT_BUSINESS_ID);
+    expect(books.getSnapshot()!.business.id).toBe("farm");
     expect(books.execute(sale("o1")).ok).toBe(true);
   });
 

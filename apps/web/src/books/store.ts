@@ -41,7 +41,7 @@ export interface BooksBackend {
   /** Every business in the demo programme, in a stable order. */
   getAll(): readonly BooksSnapshot[] | null;
   setActiveBusiness(id: string): void;
-  /** Owner can record; Mentor is read-only. Switching back to Owner reopens Thandeka's shop. */
+  /** Owner can record; Mentor is read-only. The open business stays open. */
   setViewingMode(mode: ViewingMode): void;
   preview(cmd: Command): PreviewOutcome;
   execute(cmd: Command): ExecuteOutcome;
@@ -153,9 +153,8 @@ export function createLocalBackend(): BooksBackend {
     setViewingMode(mode) {
       const map = ready();
       if (!map || mode === viewing) return;
+      // The business that is open stays open: a mentor can switch to Owner to see it as its owner would.
       viewing = mode;
-      // The owner is Thandeka: leaving Mentor mode always comes back to her shop.
-      if (mode === "owner") activeId = DEFAULT_BUSINESS_ID;
       for (const [id, s] of map) map.set(id, { ...s, viewing, version: ++version });
       all = null;
       persist();

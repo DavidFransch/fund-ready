@@ -30,6 +30,7 @@ export const ACC = {
   otherIncome: "4100",
   costOfSales: "5000",
   stockAdjustments: "5100",
+  jobMaterials: "5200",
   wages: "6000",
   rent: "6100",
   transport: "6200",
@@ -38,6 +39,7 @@ export const ACC = {
   bankCharges: "6500",
   packaging: "6600",
   consumables: "6700",
+  cashShortages: "6800",
   otherExpenses: "6900",
 } as const;
 
@@ -58,6 +60,7 @@ export const CHART: readonly Account[] = [
   { code: ACC.otherIncome, name: "Other income", plainName: "Other money in", type: "income", group: "revenue" },
   { code: ACC.costOfSales, name: "Cost of sales", plainName: "Cost of what you sold", type: "expense", group: "cost_of_sales" },
   { code: ACC.stockAdjustments, name: "Stock losses and adjustments", plainName: "Stock lost or found", type: "expense", group: "cost_of_sales" },
+  { code: ACC.jobMaterials, name: "Job materials", plainName: "Materials for jobs", type: "expense", group: "cost_of_sales" },
   { code: ACC.wages, name: "Salaries and wages", plainName: "Wages", type: "expense", group: "operating_expense" },
   { code: ACC.rent, name: "Rent", plainName: "Rent", type: "expense", group: "operating_expense" },
   { code: ACC.transport, name: "Transport and fuel", plainName: "Transport", type: "expense", group: "operating_expense" },
@@ -66,6 +69,7 @@ export const CHART: readonly Account[] = [
   { code: ACC.bankCharges, name: "Bank charges", plainName: "Bank fees", type: "expense", group: "operating_expense" },
   { code: ACC.packaging, name: "Packaging materials", plainName: "Packaging", type: "expense", group: "operating_expense" },
   { code: ACC.consumables, name: "Consumables and office supplies", plainName: "Shop supplies", type: "expense", group: "operating_expense" },
+  { code: ACC.cashShortages, name: "Cash shortages", plainName: "Cash short or over", type: "expense", group: "operating_expense" },
   { code: ACC.otherExpenses, name: "Sundry expenses", plainName: "Other", type: "expense", group: "operating_expense" },
 ];
 
@@ -100,6 +104,7 @@ export const EXPENSE_CATEGORIES = [
   { id: "data", label: "Airtime and data", account: ACC.phoneData },
   { id: "bank_fees", label: "Bank fees", account: ACC.bankCharges },
   { id: "shop_supplies", label: "Shop supplies", account: ACC.consumables },
+  { id: "job_materials", label: "Materials for jobs", account: ACC.jobMaterials },
   { id: "other", label: "Other", account: ACC.otherExpenses },
 ] as const;
 

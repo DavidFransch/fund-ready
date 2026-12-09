@@ -8,6 +8,8 @@ export interface JournalLine {
   debit: Cents;
   credit: Cents;
   memo?: string;
+  /** What the money was for ("Job 014", "Online", "Spinach"), so reports can group by it. */
+  tag?: string;
 }
 
 export type SourceType =
@@ -21,6 +23,7 @@ export type SourceType =
   | "owner_contribution"
   | "owner_drawing"
   | "other_income"
+  | "cash_count"
   | "reversal"
   | "manual";
 

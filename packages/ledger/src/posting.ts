@@ -39,6 +39,8 @@ export interface RecordSale {
   paidWith: PaymentMethod;
   customer?: string;
   invoiceNumber?: string;
+  /** What the sale was for: a job, a channel or a crop. Carried onto every journal line. */
+  tag?: string;
 }
 
 export interface ReceivePayment {
@@ -71,6 +73,8 @@ export interface RecordExpense {
   supplier?: string;
   /** Required when category is "stock"; costs must add up to `amount`. */
   stockLines?: StockPurchaseLine[];
+  /** What the expense was for: a job, a channel or a crop. Carried onto every journal line. */
+  tag?: string;
 }
 
 /** Pay a supplier for something bought earlier on credit. */
@@ -152,6 +156,18 @@ export interface OwnerDrawing {
   from: MoneyPlace;
 }
 
+/**
+ * Counting the cash box. `expected` is what the books say should be there (the screen shows
+ * it before the count); the difference is posted to Cash short or over.
+ */
+export interface CashCount {
+  kind: "cash_count";
+  id: string;
+  date: IsoDate;
+  expected: Cents;
+  counted: Cents;
+}
+
 export interface OpeningBalances {
   kind: "opening_balance";
   id: string;
@@ -171,6 +187,7 @@ export type Command =
   | OwnerContribution
   | OwnerDrawing
   | OtherIncome
+  | CashCount
   | OpeningBalances;
 
 export interface PostingContext {
@@ -219,6 +236,16 @@ class LevelTracker {
   }
 }
 
+const MAX_TAG_LENGTH = 60;
+
+/** Copies a command's tag onto every line, so reports can group by what the money was for. */
+function tagged(lines: JournalLine[], tag: string | undefined): JournalLine[] {
+  const t = tag?.trim();
+  if (!t) return lines;
+  if (t.length > MAX_TAG_LENGTH) throw new LedgerError(`Keep "what it's for" under ${MAX_TAG_LENGTH} characters`);
+  return lines.map((l) => ({ ...l, tag: t }));
+}
+
 function stockItem(ctx: PostingContext, itemId: string): Item {
   const item = ctx.items.get(itemId);
   if (!item) throw new LedgerError(`Unknown item ${itemId}`);
@@ -247,6 +274,8 @@ export function post(cmd: Command, ctx: PostingContext): PostingResult {
       return postDrawing(cmd);
     case "other_income":
       return postOtherIncome(cmd);
+    case "cash_count":
+      return postCashCount(cmd);
     case "opening_balance":
       return postOpening(cmd, ctx);
   }
@@ -288,17 +317,17 @@ function postSale(cmd: RecordSale, ctx: PostingContext): PostingResult {
   const total = sumCents(lineTotals);
   positive(total, "Sale total");
   const who = cmd.customer ? ` to ${cmd.customer}` : "";
+  // TODO: a deposit invoiced before the job is done is posted as a sale for now. Strictly it is
+  // money held for the customer (a liability) until the work is delivered. Adrian to confirm.
   const entry = makeEntry({
     id: cmd.id,
     date: cmd.date,
     memo: cmd.invoiceNumber ? `Invoice ${cmd.invoiceNumber}${who}` : `Sale${who}`,
     source: { type: "sale", ...(cmd.invoiceNumber ? { ref: cmd.invoiceNumber } : {}) },
-    lines: [
-      dr(paymentAccount(cmd.paidWith), total),
-      cr(ACC.sales, total),
-      dr(ACC.costOfSales, cost),
-      cr(ACC.stock, cost),
-    ],
+    lines: tagged(
+      [dr(paymentAccount(cmd.paidWith), total), cr(ACC.sales, total), dr(ACC.costOfSales, cost), cr(ACC.stock, cost)],
+      cmd.tag,
+    ),
   });
   return { entry, movements };
 }
@@ -406,7 +435,7 @@ function postExpense(cmd: RecordExpense, ctx: PostingContext): PostingResult {
     date: cmd.date,
     memo: `${category.label}${cmd.supplier ? ` from ${cmd.supplier}` : ""}${cmd.paidFrom === "own" ? " (paid by owner)" : ""}${cmd.paidFrom === "credit" ? " (pay later)" : ""}`,
     source: { type: "expense", ...(cmd.paidFrom === "credit" && cmd.supplier ? { ref: cmd.supplier.trim() } : {}) },
-    lines: [...debitLines, cr(credit, cmd.amount)],
+    lines: tagged([...debitLines, cr(credit, cmd.amount)], cmd.tag),
   });
   return { entry, movements };
 }
@@ -499,6 +528,25 @@ function postOtherIncome(cmd: OtherIncome): PostingResult {
     memo: cmd.description?.trim() || "Other money in",
     source: { type: "other_income" },
     lines: [dr(PLACE_ACCOUNT[cmd.into], cmd.amount), cr(ACC.otherIncome, cmd.amount)],
+  });
+  return { entry, movements: [] };
+}
+
+function postCashCount(cmd: CashCount): PostingResult {
+  assertCents(cmd.expected, "Expected cash");
+  assertCents(cmd.counted, "Counted cash");
+  if (cmd.counted < 0) throw new LedgerError("Counted cash cannot be negative");
+  const diff = cmd.counted - cmd.expected;
+  if (diff === 0) throw new LedgerError("The count matches the books: nothing to record");
+  const short = diff < 0;
+  const entry = makeEntry({
+    id: cmd.id,
+    date: cmd.date,
+    memo: short ? "Cash count: cash short" : "Cash count: extra cash found",
+    source: { type: "cash_count" },
+    lines: short
+      ? [dr(ACC.cashShortages, -diff, "Cash short"), cr(ACC.cashBox, -diff)]
+      : [dr(ACC.cashBox, diff), cr(ACC.cashShortages, diff, "Extra cash found")],
   });
   return { entry, movements: [] };
 }

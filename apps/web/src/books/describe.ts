@@ -17,6 +17,7 @@ export const CATEGORY_LABEL: Record<ExpenseCategoryId, string> = {
   data: "Airtime and data",
   bank_fees: "Bank fees",
   shop_supplies: "Shop supplies",
+  job_materials: "Materials for jobs",
   other: "Other",
 };
 
@@ -30,11 +31,15 @@ export const EXPENSE_SUGGESTIONS: Record<Exclude<ExpenseCategoryId, "stock">, st
   data: ["Airtime", "Data bundle", "WiFi"],
   bank_fees: ["Monthly bank fee", "Card machine fees", "Cash deposit fee"],
   shop_supplies: ["Cleaning materials", "Toilet paper", "Light bulbs", "Stationery", "Receipt rolls"],
+  job_materials: ["Steel", "Parts", "Laser cutting", "Welding gas", "Paint"],
   other: ["Repairs", "Security", "Water", "Licence or permit", "Ice"],
 };
 
 const PAID_FROM_LABEL = { cash: "Petty cash", bank: "Bank", credit: "Pay later", own: "Own pocket" } as const;
 const METHOD_LABEL = { cash: "Cash", card: "Card", eft: "EFT", credit: "Later" } as const;
+
+/** "Sale · Card" plus what it was for, when tagged: "Sale · Card · Online". */
+const withTag = (detail: string, tag: string | undefined) => (tag?.trim() ? `${detail} · ${tag.trim()}` : detail);
 
 function itemName(book: Book, id: string | undefined): string {
   return (id && book.items.get(id)?.name) || "Item";
@@ -66,15 +71,16 @@ export function rowText(cmd: Command | undefined, book: Book, entry?: JournalEnt
     case "sale": {
       const first = cmd.lines[0]!;
       const title = cmd.lines.length === 1 ? `${first.itemId ? itemName(book, first.itemId) : first.description} × ${first.qty}` : `${cmd.lines.length} items`;
-      return { title, detail: cmd.paidWith === "credit" ? `Invoice · ${cmd.customer ?? "customer"}` : `Sale · ${METHOD_LABEL[cmd.paidWith]}` };
+      const detail = cmd.paidWith === "credit" ? `Invoice · ${cmd.customer ?? "customer"}` : `Sale · ${METHOD_LABEL[cmd.paidWith]}`;
+      return { title, detail: withTag(detail, cmd.tag) };
     }
     case "expense": {
       if (cmd.category === "stock") {
         const lines = cmd.stockLines ?? [];
         const title = lines.length === 1 ? `${itemName(book, lines[0]!.itemId)} × ${lines[0]!.qty}` : "Stock";
-        return { title, detail: `Stock in · ${PAID_FROM_LABEL[cmd.paidFrom]}` };
+        return { title, detail: withTag(`Stock in · ${PAID_FROM_LABEL[cmd.paidFrom]}`, cmd.tag) };
       }
-      return { title: cmd.supplier || CATEGORY_LABEL[cmd.category], detail: `${CATEGORY_LABEL[cmd.category]} · ${PAID_FROM_LABEL[cmd.paidFrom]}` };
+      return { title: cmd.supplier || CATEGORY_LABEL[cmd.category], detail: withTag(`${CATEGORY_LABEL[cmd.category]} · ${PAID_FROM_LABEL[cmd.paidFrom]}`, cmd.tag) };
     }
     case "payment_made":
       return { title: cmd.supplier, detail: `Supplier paid · ${PAID_FROM_LABEL[cmd.from]}` };
@@ -94,6 +100,10 @@ export function rowText(cmd: Command | undefined, book: Book, entry?: JournalEnt
       return { title: cmd.as === "loan" ? "Loan from owner" : "Money put in", detail: `Owner · ${PAID_FROM_LABEL[cmd.into]}` };
     case "other_income":
       return { title: cmd.description || "Other money in", detail: `Other income · ${PAID_FROM_LABEL[cmd.into]}` };
+    case "cash_count": {
+      const diff = cmd.counted - cmd.expected;
+      return { title: diff < 0 ? `Cash count · ${R(-diff)} short` : `Cash count · ${R(diff)} extra`, detail: "Petty cash" };
+    }
     case "opening_balance":
       return { title: "Opening balances", detail: "Start of the books" };
   }
@@ -115,6 +125,7 @@ export function entryType(cmd: Command | undefined): EntryType {
     case "stock_count":
       return "Stock";
     case "transfer":
+    case "cash_count":
       return "Petty cash";
     case "owner_drawing":
     case "owner_contribution":
@@ -139,6 +150,7 @@ export function recordedFrom(cmd: Command | undefined): string {
     case "stock_count":
       return "Count stock";
     case "transfer":
+    case "cash_count":
       return "Petty cash";
     case "owner_drawing":
       return cmd.from === "cash" ? "Petty cash" : "Bank";

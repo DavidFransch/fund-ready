@@ -190,3 +190,52 @@ export function positions(entries: readonly JournalEntry[], asAt?: IsoDate) {
     owedToSuppliers: 0 - (net.get(ACC.creditors) ?? 0),
   };
 }
+
+export const NOT_TAGGED = "Not tagged";
+
+export interface TagProfit {
+  tag: string;
+  sales: Cents;
+  /** Cost of sales (including job materials) plus any expense tagged with this tag. */
+  directCosts: Cents;
+  profit: Cents;
+  /** Profit as a share of sales (0.42 = 42%); null when there were no sales. */
+  margin: number | null;
+}
+
+export interface ProfitByTag {
+  rows: TagProfit[];
+  /** Running costs with no tag (rent, wages...): not charged to any one tag. */
+  overheads: Cents;
+}
+
+/**
+ * Sales, direct costs and margin per "what it's for" tag. Untagged sales and cost of sales go
+ * under "Not tagged". Adds up to the income statement: Σ profit − overheads = net profit.
+ */
+export function profitByTag(entries: readonly JournalEntry[], period: Period): ProfitByTag {
+  const sales = new Map<string, Cents>();
+  const costs = new Map<string, Cents>();
+  const add = (m: Map<string, Cents>, tag: string, amount: Cents) => m.set(tag, (m.get(tag) ?? 0) + amount);
+  let overheads = 0;
+  for (const e of entries) {
+    if (!inPeriod(e.date, period)) continue;
+    for (const l of e.lines) {
+      const { group } = getAccount(l.account);
+      if (!group) continue;
+      const tag = l.tag ?? NOT_TAGGED;
+      if (group === "revenue") add(sales, tag, l.credit - l.debit);
+      else if (group === "cost_of_sales" || l.tag) add(costs, tag, l.debit - l.credit);
+      else overheads += l.debit - l.credit;
+    }
+  }
+  const rows = [...new Set([...sales.keys(), ...costs.keys()])]
+    .map((tag) => {
+      const s = sales.get(tag) ?? 0;
+      const directCosts = costs.get(tag) ?? 0;
+      return { tag, sales: s, directCosts, profit: s - directCosts, margin: s === 0 ? null : (s - directCosts) / s };
+    })
+    .filter((r) => r.sales !== 0 || r.directCosts !== 0)
+    .sort((a, b) => Number(a.tag === NOT_TAGGED) - Number(b.tag === NOT_TAGGED) || b.sales - a.sales || a.tag.localeCompare(b.tag));
+  return { rows, overheads };
+}

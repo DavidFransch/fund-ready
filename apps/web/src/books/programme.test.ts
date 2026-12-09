@@ -94,8 +94,9 @@ describe("business panel", () => {
     expect(p.period).toMatchObject({ label: "November 2026", sales: 3_447_000 });
     expect(p.period.topTags.map((t) => `${t.tag} ${rands(t.sales)}`)).toEqual(["Spinach R8 160", "Herbs R6 220", "Tomatoes R6 150"]);
     expect(p.owedToYou).toBe(owedInvoices(s.commands).reduce((t, i) => t + i.amount, 0));
-    expect(p.overdue).toBeGreaterThan(0);
-    expect(p.overdue).toBeLessThanOrEqual(p.owedToYou);
+    // Complete up to 30 Nov: nothing was more than 30 days old by then, though some is by today.
+    expect(p.owedToYou).toBeGreaterThan(0);
+    expect(p.overdue).toBe(0);
   });
 
   it("has no tag breakdown for a business that doesn't tag", () => {

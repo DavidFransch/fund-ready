@@ -101,6 +101,15 @@ export function owedInvoices(commands: readonly Command[]): { number: string; cu
   });
 }
 
+/**
+ * Invoices more than 30 days old as at the date the books are complete up to, not today: a
+ * payment that arrived after that date may simply not be recorded yet.
+ */
+export function overdueInvoices(commands: readonly Command[], caughtUpTo: IsoDate | null, today: IsoDate) {
+  const before = addDays(caughtUpTo ?? today, -FLAGS.overdueDays);
+  return owedInvoices(commands).filter((i) => i.date < before);
+}
+
 /** Jobs with only one invoice (the deposit), first invoiced long enough ago to be finished. */
 export function jobsNotInvoiced(commands: readonly Command[], today: IsoDate): number {
   const invoices = new Map<string, { count: number; first: IsoDate }>();
@@ -192,13 +201,12 @@ export function businessPanel(h: RecordKeepingHealth, s: BooksSnapshot): Busines
         .slice(0, 3)
         .map((r) => ({ tag: r.tag, sales: r.sales }))
     : [];
-  const owed = owedInvoices(s.commands);
-  const overdueBefore = addDays(s.today, -FLAGS.overdueDays);
+  const overdue = overdueInvoices(s.commands, h.caughtUpTo, s.today);
   return {
     sharedBy: b.owner,
     health: sentences,
     period: { label: p.kind === "month" ? formatDay(p.from, { month: "long", year: "numeric" }) : periodLabel(p), sales: p.sales, profit: p.profit, margin: margin(p.sales, p.profit), topTags },
     owedToYou: positions(s.book.entries).owedToYou,
-    overdue: owed.filter((i) => i.date < overdueBefore).reduce((t, i) => t + i.amount, 0),
+    overdue: overdue.reduce((t, i) => t + i.amount, 0),
   };
 }

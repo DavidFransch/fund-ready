@@ -2,7 +2,7 @@ import { addDays, formatRand, incomeStatement, lastDayOfMonth, positions, type I
 import { formatDay, periodRange, weekStart } from "./dates";
 import { whatsAppLink } from "./describe";
 import type { RecordKeepingHealth } from "./health";
-import { owedInvoices, rands } from "./programme";
+import { FLAGS, overdueInvoices, rands } from "./programme";
 import type { BooksSnapshot } from "./store";
 
 /**
@@ -30,8 +30,6 @@ export const NUDGES = {
   /** How many best sellers to count, and over how many days. */
   topSellers: 3,
   topSellerDays: 30,
-  /** Invoices older than this are overdue (30-day terms). */
-  overdueDays: 30,
   /** A job whose latest materials are older than this may be finished. */
   jobMaterialsDays: 14,
   /** A daily business is celebrated when at least this share of the week's trading days is recorded. */
@@ -152,9 +150,9 @@ function stockCount(h: RecordKeepingHealth, s: BooksSnapshot): Nudge | null {
   };
 }
 
-function overdue(s: BooksSnapshot): Nudge | null {
-  const before = addDays(s.today, -NUDGES.overdueDays);
-  const late = owedInvoices(s.commands).filter((i) => i.date < before);
+/** Overdue as at the date the books are complete up to, so a monthly business isn't nagged about payments it simply hasn't entered yet. */
+function overdue(h: RecordKeepingHealth, s: BooksSnapshot): Nudge | null {
+  const late = overdueInvoices(s.commands, h.caughtUpTo, s.today);
   if (!late.length) return null;
   const byCustomer = new Map<string, typeof late>();
   for (const i of late) byCustomer.set(i.customer, [...(byCustomer.get(i.customer) ?? []), i]);
@@ -173,7 +171,7 @@ function overdue(s: BooksSnapshot): Nudge | null {
     id: `overdue:${customer}:${sorted[0]!.number}`,
     kind: "overdue",
     title: `${customer} owes ${rands(total)} from ${monthName(sorted[0]!.date)}. Send a friendly reminder?`,
-    detail: `${sorted.length === 1 ? "1 invoice is" : `${sorted.length} invoices are`} more than ${NUDGES.overdueDays} days old.`,
+    detail: `${sorted.length === 1 ? "1 invoice is" : `${sorted.length} invoices are`} more than ${FLAGS.overdueDays} days old.`,
     action: { label: "Send on WhatsApp", whatsApp: whatsAppLink("", text) },
     home: true,
   };
@@ -258,7 +256,7 @@ function monthCelebration(h: RecordKeepingHealth, s: BooksSnapshot): Nudge | nul
 export function nudgesFor(h: RecordKeepingHealth, snapshot: BooksSnapshot, today: IsoDate = snapshot.today): Nudge[] {
   const s = { ...snapshot, today };
   const cash = cashCount(s);
-  const flagged = [catchUp(h, s), daysMissing(h, s), cash?.kind === "cash-count" ? cash : null, stockCount(h, s), overdue(s), ...jobsToBill(s)].filter((n): n is Nudge => n !== null);
+  const flagged = [catchUp(h, s), daysMissing(h, s), cash?.kind === "cash-count" ? cash : null, stockCount(h, s), overdue(h, s), ...jobsToBill(s)].filter((n): n is Nudge => n !== null);
   const happy = flagged.length ? null : celebration(h, s);
   return [...flagged, ...(happy ? [happy] : []), ...(cash?.kind === "first-cash-count" ? [cash] : [])];
 }

@@ -2,7 +2,9 @@ import { LedgerError, post, type Book, type Command, type PostingResult } from "
 import { useSyncExternalStore } from "react";
 import { localToday } from "./dates";
 import { DEFAULT_BUSINESS_ID, DEMO_BUSINESSES, demoBusiness, type BusinessProfile, type DemoBusiness } from "./businesses";
-import { clearSaved, readSaved, writeSaved, type SavedBusiness, type SavedDemo } from "./storage";
+import { clearSaved, readSaved, writeSaved, type SavedBusiness, type SavedDemo, type ViewingMode } from "./storage";
+
+export type { ViewingMode };
 
 /**
  * The demo's books, held in the browser. Screens only talk to `useBooks()`, so this
@@ -25,6 +27,8 @@ export interface BooksSnapshot {
   recordedAt: ReadonlyMap<string, string>;
   /** False when the browser refuses storage: changes last until the page is closed. */
   saved: boolean;
+  /** "mentor" is read-only: the store refuses every change. */
+  viewing: ViewingMode;
 }
 
 export type ExecuteOutcome = { ok: true; result: PostingResult } | { ok: false; message: string };
@@ -37,15 +41,19 @@ export interface BooksBackend {
   /** Every business in the demo programme, in a stable order. */
   getAll(): readonly BooksSnapshot[] | null;
   setActiveBusiness(id: string): void;
+  /** Owner can record; Mentor is read-only. Switching back to Owner reopens Thandeka's shop. */
+  setViewingMode(mode: ViewingMode): void;
   preview(cmd: Command): PreviewOutcome;
   execute(cmd: Command): ExecuteOutcome;
-  /** Restores every business to its sample history. */
+  /** Restores every business to its sample history, in Owner mode with Thandeka's shop open. */
   reset(): void;
 }
 
+export const READ_ONLY_MESSAGE = "You're viewing these books read-only as a mentor. Switch to Owner to record anything.";
+
 const message = (e: unknown) => (e instanceof LedgerError ? e.message : "Something went wrong. Please try again.");
 
-export function buildBusiness(demo: DemoBusiness, anchorDate: string, saved: SavedBusiness | undefined, version: number, today = localToday()): BooksSnapshot {
+export function buildBusiness(demo: DemoBusiness, anchorDate: string, saved: SavedBusiness | undefined, version: number, today = localToday(), viewing: ViewingMode = "owner"): BooksSnapshot {
   const { book, commands, times, recordedAt } = demo.generate(anchorDate);
   const all = [...commands];
   const userIds = new Set<string>();
@@ -63,7 +71,7 @@ export function buildBusiness(demo: DemoBusiness, anchorDate: string, saved: Sav
       // A stored command the books no longer accept is dropped rather than breaking the demo.
     }
   }
-  return { version, business: demo.profile, today, anchorDate, book, commands: all, userCommandIds: userIds, times, recordedAt, saved: true };
+  return { version, business: demo.profile, today, anchorDate, book, commands: all, userCommandIds: userIds, times, recordedAt, saved: true, viewing };
 }
 
 function savedBusiness(s: BooksSnapshot): SavedBusiness {
@@ -80,6 +88,7 @@ export function createLocalBackend(): BooksBackend {
   let snapshots: Map<string, BooksSnapshot> | null = null;
   let all: BooksSnapshot[] | null = null;
   let activeId = DEFAULT_BUSINESS_ID;
+  let viewing: ViewingMode = "owner";
   let anchorDate = "";
   let version = 0;
   const listeners = new Set<() => void>();
@@ -88,7 +97,7 @@ export function createLocalBackend(): BooksBackend {
   const persist = (): boolean => {
     if (!snapshots) return false;
     const businesses = Object.fromEntries([...snapshots].map(([id, s]) => [id, savedBusiness(s)]));
-    return writeSaved({ anchorDate, activeBusinessId: activeId, businesses });
+    return writeSaved({ anchorDate, activeBusinessId: activeId, viewing, businesses });
   };
 
   /** Replaces one business's snapshot and stores everything. */
@@ -100,7 +109,7 @@ export function createLocalBackend(): BooksBackend {
 
   const buildAll = (anchor: string, saved: SavedDemo | null) => {
     anchorDate = anchor;
-    snapshots = new Map(DEMO_BUSINESSES.map((b) => [b.profile.id, buildBusiness(b, anchor, saved?.businesses[b.profile.id], ++version)]));
+    snapshots = new Map(DEMO_BUSINESSES.map((b) => [b.profile.id, buildBusiness(b, anchor, saved?.businesses[b.profile.id], ++version, localToday(), viewing)]));
     all = null;
     const ok = persist();
     if (!ok) for (const [id, s] of snapshots) snapshots.set(id, { ...s, saved: false });
@@ -111,6 +120,7 @@ export function createLocalBackend(): BooksBackend {
     const anyRecorded = saved && Object.values(saved.businesses).some((b) => b.userCommands.length > 0);
     // With nothing recorded yet, keep the histories ending yesterday so "today" starts empty.
     activeId = saved && demoBusiness(saved.activeBusinessId) ? saved.activeBusinessId : DEFAULT_BUSINESS_ID;
+    viewing = saved?.viewing === "mentor" ? "mentor" : "owner";
     buildAll(anyRecorded ? saved.anchorDate : localToday(), saved);
   };
 
@@ -140,9 +150,21 @@ export function createLocalBackend(): BooksBackend {
       persist();
       emit();
     },
+    setViewingMode(mode) {
+      const map = ready();
+      if (!map || mode === viewing) return;
+      viewing = mode;
+      // The owner is Thandeka: leaving Mentor mode always comes back to her shop.
+      if (mode === "owner") activeId = DEFAULT_BUSINESS_ID;
+      for (const [id, s] of map) map.set(id, { ...s, viewing, version: ++version });
+      all = null;
+      persist();
+      emit();
+    },
     preview(cmd) {
       const s = this.getSnapshot();
       if (!s) return { ok: false, message: "Still loading" };
+      if (s.viewing === "mentor") return { ok: false, message: READ_ONLY_MESSAGE };
       try {
         return { ok: true, result: post(cmd, { items: s.book.items, levels: s.book.levels, closedThrough: s.book.closedThrough }) };
       } catch (e) {
@@ -152,6 +174,8 @@ export function createLocalBackend(): BooksBackend {
     execute(cmd) {
       const s = this.getSnapshot();
       if (!s) return { ok: false, message: "Still loading" };
+      // Read-only is enforced here, not just by hiding buttons.
+      if (s.viewing === "mentor") return { ok: false, message: READ_ONLY_MESSAGE };
       try {
         const result = s.book.execute(cmd);
         const today = localToday();
@@ -177,6 +201,7 @@ export function createLocalBackend(): BooksBackend {
     reset() {
       clearSaved();
       activeId = DEFAULT_BUSINESS_ID;
+      viewing = "owner";
       buildAll(localToday(), null);
       emit();
     },
@@ -190,11 +215,18 @@ const serverSnapshot = () => null;
 /** The books, or null while loading (on the server and during hydration). */
 export function useBooks() {
   const snapshot = useSyncExternalStore(books.subscribe, () => books.getSnapshot(), serverSnapshot);
-  return { snapshot, preview: books.preview.bind(books), execute: books.execute.bind(books), reset: books.reset.bind(books) };
+  return {
+    snapshot,
+    preview: books.preview.bind(books),
+    execute: books.execute.bind(books),
+    reset: books.reset.bind(books),
+    setActiveBusiness: books.setActiveBusiness.bind(books),
+    setViewingMode: books.setViewingMode.bind(books),
+  };
 }
 
 /** Every business in the demo programme, or null while loading. */
 export function useAllBooks() {
   const all = useSyncExternalStore(books.subscribe, () => books.getAll(), serverSnapshot);
-  return { all, setActiveBusiness: books.setActiveBusiness.bind(books) };
+  return { all, setActiveBusiness: books.setActiveBusiness.bind(books), setViewingMode: books.setViewingMode.bind(books) };
 }

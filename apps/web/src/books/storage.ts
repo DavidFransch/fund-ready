@@ -17,10 +17,14 @@ export interface SavedBusiness {
   recordedAt?: Record<string, string>;
 }
 
+export type ViewingMode = "owner" | "mentor";
+
 export interface SavedDemo {
   version: number;
   anchorDate: string;
   activeBusinessId: string;
+  /** Who is looking: the owner (can record) or a mentor (read-only). Missing means owner. */
+  viewing?: ViewingMode;
   businesses: Record<string, SavedBusiness>;
 }
 

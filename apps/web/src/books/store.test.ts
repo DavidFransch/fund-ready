@@ -2,7 +2,7 @@ import type { Command } from "@app/ledger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_BUSINESS_ID, DEMO_BUSINESSES } from "./businesses";
 import { localToday } from "./dates";
-import { createLocalBackend } from "./store";
+import { createLocalBackend, READ_ONLY_MESSAGE } from "./store";
 
 let data: Map<string, string>;
 
@@ -53,5 +53,41 @@ describe("demo store", () => {
     expect(books.getAll()!.map((s) => s.commands.length)).toEqual(fresh);
     expect(books.getAll()!.every((s) => s.userCommandIds.size === 0)).toBe(true);
     expect(createLocalBackend().getAll()!.every((s) => s.userCommandIds.size === 0)).toBe(true);
+  });
+
+  it("is read-only in Mentor mode: execute refuses every command and preview isn't offered", () => {
+    const books = createLocalBackend();
+    books.setViewingMode("mentor");
+    const before = books.getAll()!.map((s) => s.commands.length);
+    for (const b of DEMO_BUSINESSES) {
+      books.setActiveBusiness(b.profile.id);
+      const r = books.execute(sale(`m-${b.profile.id}`));
+      expect(r).toEqual({ ok: false, message: READ_ONLY_MESSAGE });
+      expect(books.preview(sale("m-preview"))).toEqual({ ok: false, message: READ_ONLY_MESSAGE });
+    }
+    expect(books.getAll()!.map((s) => s.commands.length)).toEqual(before);
+    expect(books.getAll()!.every((s) => s.viewing === "mentor")).toBe(true);
+    // Nothing was stored either: a reload still has no user commands, and stays in Mentor mode.
+    const reloaded = createLocalBackend();
+    expect(reloaded.getAll()!.every((s) => s.userCommandIds.size === 0)).toBe(true);
+    expect(reloaded.getSnapshot()!.viewing).toBe("mentor");
+  });
+
+  it("goes back to Thandeka's shop, and can record again, when switched back to Owner", () => {
+    const books = createLocalBackend();
+    books.setViewingMode("mentor");
+    books.setActiveBusiness("farm");
+    books.setViewingMode("owner");
+    expect(books.getSnapshot()!.business.id).toBe(DEFAULT_BUSINESS_ID);
+    expect(books.execute(sale("o1")).ok).toBe(true);
+  });
+
+  it("reset returns to Owner mode with Thandeka's shop open", () => {
+    const books = createLocalBackend();
+    books.setViewingMode("mentor");
+    books.setActiveBusiness("steel");
+    books.reset();
+    expect(books.getSnapshot()).toMatchObject({ viewing: "owner", business: { id: DEFAULT_BUSINESS_ID } });
+    expect(createLocalBackend().getSnapshot()!.viewing).toBe("owner");
   });
 });

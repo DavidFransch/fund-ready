@@ -51,7 +51,7 @@ function BankPreview() {
 
   if (!on) {
     return (
-      <Screen nav header={<h1 className="px-5 pt-[22px] text-2xl font-semibold lg:px-0 lg:pt-0 lg:text-[28px]">Bank statement</h1>}>
+      <Screen nav records header={<h1 className="px-5 pt-[22px] text-2xl font-semibold lg:px-0 lg:pt-0 lg:text-[28px]">Bank statement</h1>}>
         <Panel className="p-5 text-[15px] text-ink-muted">This preview is switched off. Turn on &quot;Bank statement (preview)&quot; in Demo settings.</Panel>
       </Screen>
     );
@@ -63,7 +63,7 @@ function BankPreview() {
   };
 
   return (
-    <Screen nav header={<h1 className="px-5 pt-[22px] text-2xl font-semibold lg:px-0 lg:pt-0 lg:text-[28px]">{title}</h1>}>
+    <Screen nav records header={<h1 className="px-5 pt-[22px] text-2xl font-semibold lg:px-0 lg:pt-0 lg:text-[28px]">{title}</h1>}>
       <div className="flex flex-col gap-4">
         {notice && <p className="rounded-[14px] bg-brand-tint px-3.5 py-3 text-sm">{notice}</p>}
 

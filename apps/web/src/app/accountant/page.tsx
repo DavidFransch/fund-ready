@@ -12,6 +12,7 @@ import { BalanceSheetView, downloadCsv, IncomeStatementView, SectionHeader, Tria
 import { PeriodPicker } from "@/components/app/period-picker";
 import { AppSidebar, BottomNav, STROKE } from "@/components/app/screen";
 import { SHEET_HANDLE, SHEET_OR_DIALOG } from "@/components/app/sheet-style";
+import { ReadOnlyBanner } from "@/components/app/viewing";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -91,6 +92,7 @@ export default function AccountantPage() {
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex min-w-0 flex-1 flex-col">
           <SectionPicker section={section} onChange={setSection} />
+          <ReadOnlyBanner className="mx-4 mt-3.5 lg:mx-6 lg:mt-4" />
           <nav aria-label="Books sections" className="hidden gap-1 overflow-x-auto border-b border-hairline px-3 py-2.5 sm:px-5 lg:flex lg:px-6">
             {SECTIONS.map(({ value, label, icon: Icon }) => (
               <button

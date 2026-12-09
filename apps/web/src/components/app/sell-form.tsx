@@ -82,6 +82,7 @@ export function SellForm() {
 
   return (
     <Screen
+      records
       title="New sale"
       back="/"
       width="form"

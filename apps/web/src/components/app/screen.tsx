@@ -1,14 +1,16 @@
 "use client";
 
-import { BookOpen, ChartLine, ChevronLeft, FileText, House, Landmark, Package, Wallet, type LucideIcon } from "lucide-react";
+import { BookOpen, ChartLine, ChevronLeft, FileText, House, Landmark, LayoutGrid, Package, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BUSINESS } from "@/books/seed";
+import { useBooks } from "@/books/store";
 import { useFeature } from "@/features";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ResetDemoButton } from "./demo-menu";
 import { DemoSettingsButton } from "./demo-settings";
+import { ReadOnlyBanner, ReadOnlyNotice, ViewingAsControl } from "./viewing";
 
 /** Lucide icons are drawn at the design's 1.75 stroke everywhere. */
 export const STROKE = 1.75;
@@ -56,19 +58,32 @@ export function AppSidebar() {
   const isActive = useActive();
   const bank = useFeature("bankImport");
   const path = usePathname();
+  const { snapshot } = useBooks();
+  const business = snapshot?.business ?? BUSINESS;
+  const mentor = snapshot?.viewing === "mentor";
   const item = "flex h-10 items-center gap-2.5 rounded-[10px] px-2.5 text-sm";
+  const onProgramme = path.startsWith("/programme");
   return (
     <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col gap-5 border-r border-hairline px-3.5 py-5 lg:flex">
+      {mentor && (
+        <Link
+          href="/programme"
+          aria-current={onProgramme ? "page" : undefined}
+          className={cn(item, onProgramme ? "bg-panel-strong font-semibold text-ink" : "font-medium text-[#3E4642] hover:bg-panel")}
+        >
+          <LayoutGrid className="size-[18px]" strokeWidth={STROKE} aria-hidden /> Programme
+        </Link>
+      )}
       <div className="flex items-center gap-2.5 p-2">
         <Logo size={32} />
         <span className="flex min-w-0 flex-col">
-          <span className="text-sm font-semibold">{BUSINESS.name}</span>
-          <span className="text-xs text-ink-muted">{BUSINESS.area}</span>
+          <span className="text-sm font-semibold">{business.name}</span>
+          <span className="text-xs text-ink-muted">{mentor ? "Read-only" : business.area}</span>
         </span>
       </div>
       <nav aria-label="Main" className="flex flex-col gap-0.5">
         {NAV.map((n) => {
-          const active = isActive(n);
+          const active = !onProgramme && isActive(n);
           const Icon = n.icon;
           return (
             <Link
@@ -82,7 +97,7 @@ export function AppSidebar() {
             </Link>
           );
         })}
-        {bank && (
+        {bank && !mentor && (
           <Link
             href="/bank"
             aria-current={path.startsWith("/bank") ? "page" : undefined}
@@ -95,11 +110,16 @@ export function AppSidebar() {
         )}
       </nav>
       <div className="mt-auto flex flex-col gap-0.5">
-        <Link href="/invoice" className={cn(item, "font-medium text-[#3E4642] hover:bg-panel")}>
-          <FileText className="size-[18px]" strokeWidth={STROKE} aria-hidden /> Invoice a customer
-        </Link>
-        <ResetDemoButton className={cn(item, "font-medium text-[#3E4642] hover:bg-panel")} />
+        {!mentor && (
+          <>
+            <Link href="/invoice" className={cn(item, "font-medium text-[#3E4642] hover:bg-panel")}>
+              <FileText className="size-[18px]" strokeWidth={STROKE} aria-hidden /> Invoice a customer
+            </Link>
+            <ResetDemoButton className={cn(item, "font-medium text-[#3E4642] hover:bg-panel")} />
+          </>
+        )}
         <DemoSettingsButton className={cn(item, "font-medium text-[#3E4642] hover:bg-panel")} />
+        <ViewingAsControl className="mt-2 px-1" />
       </div>
     </aside>
   );
@@ -118,8 +138,14 @@ export function Screen({
   header,
   actions,
   footer,
+  records = false,
+  banner = true,
   children,
 }: {
+  /** A screen that records something: in Mentor mode it shows a read-only notice instead. */
+  records?: boolean;
+  /** Show the "Viewing … read-only" banner in Mentor mode (not on the programme itself). */
+  banner?: boolean;
   title?: string;
   back?: string;
   nav?: boolean;
@@ -130,6 +156,8 @@ export function Screen({
   footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const mentor = useBooks().snapshot?.viewing === "mentor";
+  const readOnly = mentor && records;
   return (
     <div className="flex min-h-dvh bg-page">
       <AppSidebar />
@@ -147,8 +175,11 @@ export function Screen({
                 {actions && <div className="hidden items-center gap-2 lg:flex">{actions}</div>}
               </header>
             ))}
-          <main className="flex flex-1 flex-col gap-4 px-4 pt-3.5 pb-6 lg:flex-none lg:px-0 lg:pt-6">{children}</main>
-          {footer && (
+          <main className="flex flex-1 flex-col gap-4 px-4 pt-3.5 pb-6 lg:flex-none lg:px-0 lg:pt-6">
+            {banner && <ReadOnlyBanner />}
+            {readOnly ? <ReadOnlyNotice /> : children}
+          </main>
+          {footer && !readOnly && (
             <div className="sticky bottom-0 z-10 flex flex-col gap-3 bg-page px-4 pt-3 pb-6 lg:static lg:px-0 lg:pt-0 lg:pb-10">{footer}</div>
           )}
         </div>

@@ -24,7 +24,7 @@ function SuppliersForm() {
 function SupplierScreen({ snapshot, check, sheet }: { snapshot: BooksSnapshot; check: (cmd: Command) => void; sheet: React.ReactNode }) {
   const { body, footer } = useSupplierPayForm(snapshot, check);
   return (
-    <Screen title="Pay a supplier" back="/" width="form" footer={footer}>
+    <Screen title="Pay a supplier" back="/" width="form" footer={footer} records>
       <p className="-mt-1 px-1 text-[15px] leading-[1.45] text-ink-muted">Suppliers you bought from on &quot;pay later&quot;, and what you still owe them.</p>
       {body}
       {sheet}

@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, FileText, Landmark, Menu, RotateCcw, Settings2 } from "lucide-react";
+import { BookOpen, FileText, Landmark, LayoutGrid, Menu, RotateCcw, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { useFeature } from "@/features";
 import { cn } from "@/lib/utils";
 import { DemoSettingsPanel } from "./demo-settings";
 import { SHEET_HANDLE, SHEET_OR_DIALOG } from "./sheet-style";
+import { ViewingAsControl } from "./viewing";
 
 const STROKE = 1.75;
 
@@ -63,6 +64,8 @@ export function DemoMenu({ className }: { className?: string }) {
   const [confirming, setConfirming] = useState(false);
   const [settings, setSettings] = useState(false);
   const bank = useFeature("bankImport");
+  const { snapshot } = useBooks();
+  const mentor = snapshot?.viewing === "mentor";
   const close = (o: boolean) => {
     setOpen(o);
     if (!o) {
@@ -80,14 +83,24 @@ export function DemoMenu({ className }: { className?: string }) {
         <span aria-hidden className={SHEET_HANDLE} />
         <SheetHeader className="gap-1 p-0">
           <SheetTitle className="text-[22px] font-semibold tracking-[-0.02em]">Menu</SheetTitle>
-          <SheetDescription className="text-[15px] text-ink-muted">Demo of Mama Tee Spaza. Everything stays on this device.</SheetDescription>
+          <SheetDescription className="text-[15px] text-ink-muted">
+            {mentor ? "Viewing the programme read-only." : `Demo of ${snapshot?.business.name ?? "Mama Tee Spaza"}.`} Everything stays on this device.
+          </SheetDescription>
         </SheetHeader>
+        <ViewingAsControl onChange={() => close(false)} />
+        {mentor && (
+          <Button asChild className={item}>
+            <Link href="/programme" onClick={() => close(false)}>
+              <LayoutGrid className="size-5" strokeWidth={STROKE} aria-hidden /> Programme
+            </Link>
+          </Button>
+        )}
         <Button asChild className={item}>
           <Link href="/accountant">
             <BookOpen className="size-5" strokeWidth={STROKE} aria-hidden /> Accountant view
           </Link>
         </Button>
-        {bank && (
+        {bank && !mentor && (
           <Button asChild className={item}>
             <Link href="/bank">
               <Landmark className="size-5" strokeWidth={STROKE} aria-hidden /> Bank statement
@@ -95,17 +108,21 @@ export function DemoMenu({ className }: { className?: string }) {
             </Link>
           </Button>
         )}
-        <Button asChild className={item}>
-          <Link href="/invoice">
-            <FileText className="size-5" strokeWidth={STROKE} aria-hidden /> Invoice a customer
-          </Link>
-        </Button>
-        {!confirming ? (
-          <Button className={item} onClick={() => setConfirming(true)}>
-            <RotateCcw className="size-5" strokeWidth={STROKE} aria-hidden /> Reset demo
-          </Button>
-        ) : (
-          <ResetConfirm onDone={() => close(false)} onCancel={() => setConfirming(false)} />
+        {!mentor && (
+          <>
+            <Button asChild className={item}>
+              <Link href="/invoice">
+                <FileText className="size-5" strokeWidth={STROKE} aria-hidden /> Invoice a customer
+              </Link>
+            </Button>
+            {!confirming ? (
+              <Button className={item} onClick={() => setConfirming(true)}>
+                <RotateCcw className="size-5" strokeWidth={STROKE} aria-hidden /> Reset demo
+              </Button>
+            ) : (
+              <ResetConfirm onDone={() => close(false)} onCancel={() => setConfirming(false)} />
+            )}
+          </>
         )}
         {!settings ? (
           <Button className={item} onClick={() => setSettings(true)}>

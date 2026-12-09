@@ -7,6 +7,7 @@ import { byDay, pettyCash } from "@/books/selectors";
 import { useConfirmedAction } from "@/components/app/confirm";
 import { MoneyInput, parseRand } from "@/components/app/inputs";
 import { Amount, DayHeading, Divider, Loading, Panel, Screen, STROKE } from "@/components/app/screen";
+import { OwnerOnly } from "@/components/app/viewing";
 import { Button } from "@/components/ui/button";
 import { money, relativeDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -47,6 +48,7 @@ export default function PettyCashPage() {
             Today: <span className="font-semibold text-positive">+{money(todayIn)} in</span> · <span className="font-semibold text-negative">{money(todayOut)} out</span>
           </span>
         </div>
+        <OwnerOnly>
         <div className="grid grid-cols-2 gap-2">
           <Button size="touch" aria-pressed={move === "topup"} onClick={() => setMove(move === "topup" ? null : "topup")}>
             <ArrowDownToLine className="size-[18px]" strokeWidth={STROKE} aria-hidden /> Top up
@@ -69,6 +71,7 @@ export default function PettyCashPage() {
             </Button>
           </div>
         )}
+        </OwnerOnly>
       </Panel>
 
       <section aria-label="Movements" className="mt-1.5 flex flex-col gap-2 lg:hidden">

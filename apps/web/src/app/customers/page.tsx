@@ -57,6 +57,7 @@ function CustomerPayment({ snapshot, check, sheet }: { snapshot: BooksSnapshot; 
 
   return (
     <Screen
+      records
       title="Customers who owe you"
       back="/"
       width="form"

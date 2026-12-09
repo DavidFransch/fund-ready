@@ -7,6 +7,7 @@ import { stockRows } from "@/books/selectors";
 import { useBooks } from "@/books/store";
 import { ItemIcon } from "@/components/app/item-picker";
 import { Amount, Divider, Loading, Panel, Screen, STROKE } from "@/components/app/screen";
+import { OwnerOnly } from "@/components/app/viewing";
 import { Button } from "@/components/ui/button";
 import { money } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -25,7 +26,7 @@ export default function StockPage() {
       title="Stock"
       nav
       actions={
-        <>
+        <OwnerOnly>
           <Button asChild size="touch" className="h-11">
             <Link href="/stock/count">
               <ClipboardCheck className="size-[18px]" strokeWidth={STROKE} aria-hidden /> Count stock
@@ -36,7 +37,7 @@ export default function StockPage() {
               <ShoppingBag className="size-[18px]" strokeWidth={STROKE} aria-hidden /> Buy stock
             </Link>
           </Button>
-        </>
+        </OwnerOnly>
       }
     >
       <Panel aria-label="Stock value" className="flex flex-col gap-[18px] rounded-3xl p-5 lg:max-w-md">
@@ -47,6 +48,7 @@ export default function StockPage() {
             {rows.length} items{low > 0 && <span className="font-semibold text-negative"> · {low} running low</span>}
           </span>
         </div>
+        <OwnerOnly>
         <div className="grid grid-cols-2 gap-2 lg:hidden">
           <Button asChild size="touch">
             <Link href="/stock/count">
@@ -59,6 +61,7 @@ export default function StockPage() {
             </Link>
           </Button>
         </div>
+        </OwnerOnly>
       </Panel>
 
       <Panel className="flex flex-col py-0.5 lg:hidden">

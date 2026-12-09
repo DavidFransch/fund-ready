@@ -5,12 +5,12 @@ import { ArrowDownLeft, ArrowUpRight, ClipboardCheck, Landmark, Plus, ReceiptTex
 import Link from "next/link";
 import { useMemo } from "react";
 import { formatDay, periodRange } from "@/books/dates";
-import { BUSINESS } from "@/books/seed";
 import { activity, home, salesBars } from "@/books/selectors";
 import { useBooks } from "@/books/store";
 import { ActivityList } from "@/components/app/activity";
 import { DemoMenu } from "@/components/app/demo-menu";
 import { Amount, Loading, Logo, NightCard, Panel, Screen, STROKE } from "@/components/app/screen";
+import { OwnerOnly, useMentorLanding } from "@/components/app/viewing";
 import { Button } from "@/components/ui/button";
 import { money } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -22,8 +22,20 @@ const ACTIONS: { href: string; label: string; hint: string; icon: LucideIcon; pr
   { href: "/stock/count", label: "Count", hint: "Check what is on the shelf", icon: ClipboardCheck },
 ];
 
+/** "Customers owe you" / "You owe suppliers". Read-only, they are figures, not links to the payment screens. */
+function OwedTile({ href, mentor, children }: { href: string; mentor: boolean; children: React.ReactNode }) {
+  const className = "flex flex-col gap-1 rounded-2xl bg-panel p-3.5";
+  if (mentor) return <div className={className}>{children}</div>;
+  return (
+    <Link href={href} className={cn(className, "hover:bg-panel-strong")}>
+      {children}
+    </Link>
+  );
+}
+
 export default function HomePage() {
   const { snapshot } = useBooks();
+  const leaving = useMentorLanding();
   const data = useMemo(() => {
     if (!snapshot) return null;
     // A rolling week, so Monday morning (and a freshly reset demo) is never an empty card.
@@ -31,11 +43,13 @@ export default function HomePage() {
     const week = periodRange("week", snapshot.today);
     return { h: home(snapshot, lastWeek), today: activity(snapshot, { date: snapshot.today }), bars: salesBars(snapshot, "week", week.from, week.to) };
   }, [snapshot]);
-  if (!snapshot || !data) return <Loading />;
+  if (!snapshot || !data || leaving) return <Loading />;
   const { h, today, bars } = data;
   const maxBar = Math.max(1, ...bars.map((b) => b.sales));
   const weekSales = bars.reduce((s, b) => s + b.sales, 0);
   const dateLine = formatDay(snapshot.today, { weekday: "long", day: "numeric", month: "short" });
+  const business = snapshot.business;
+  const mentor = snapshot.viewing === "mentor";
 
   return (
     <Screen
@@ -46,12 +60,13 @@ export default function HomePage() {
             <Logo />
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-px">
-            <span className="text-base font-semibold tracking-[-0.01em] lg:text-[28px] lg:tracking-[-0.02em]">{BUSINESS.name}</span>
+            <span className="text-base font-semibold tracking-[-0.01em] lg:text-[28px] lg:tracking-[-0.02em]">{business.name}</span>
             <span className="text-[13px] text-ink-muted lg:text-sm">
-              {BUSINESS.area} · {dateLine}
+              {business.area} · {dateLine}
             </span>
           </span>
           <DemoMenu className="lg:hidden" />
+          <OwnerOnly>
           <div className="hidden items-center gap-2 lg:flex">
             <Button asChild size="touch" className="h-11">
               <Link href="/sell">
@@ -64,6 +79,7 @@ export default function HomePage() {
               </Link>
             </Button>
           </div>
+          </OwnerOnly>
         </header>
       }
     >
@@ -105,6 +121,7 @@ export default function HomePage() {
         </div>
       </NightCard>
 
+      {!mentor && (
       <nav aria-label="Quick actions" className="mt-1 grid grid-cols-4 gap-2 lg:hidden">
         {ACTIONS.map(({ href, label, icon: Icon, primary }) => (
           <Link key={href} href={href} className="group flex flex-col items-center gap-2 text-[13px] font-medium">
@@ -120,16 +137,17 @@ export default function HomePage() {
           </Link>
         ))}
       </nav>
+      )}
 
       <div className="mt-1 grid grid-cols-2 gap-2">
-        <Link href="/customers" className="flex flex-col gap-1 rounded-2xl bg-panel p-3.5 hover:bg-panel-strong">
-          <span className="text-xs text-ink-muted">Customers owe you</span>
+        <OwedTile href="/customers" mentor={mentor}>
+          <span className="text-xs text-ink-muted">{mentor ? "Customers owe" : "Customers owe you"}</span>
           <span className="text-[17px] font-semibold">{money(h.owedToYou)}</span>
-        </Link>
-        <Link href="/suppliers" className="flex flex-col gap-1 rounded-2xl bg-panel p-3.5 hover:bg-panel-strong">
-          <span className="text-xs text-ink-muted">You owe suppliers</span>
+        </OwedTile>
+        <OwedTile href="/suppliers" mentor={mentor}>
+          <span className="text-xs text-ink-muted">{mentor ? "Owed to suppliers" : "You owe suppliers"}</span>
           <span className="text-[17px] font-semibold">{money(h.owedToSuppliers)}</span>
-        </Link>
+        </OwedTile>
       </div>
 
       <section aria-label="Today" className="mt-1.5 flex flex-col gap-2.5">
@@ -142,12 +160,13 @@ export default function HomePage() {
         {today.length ? (
           <ActivityList rows={today} />
         ) : (
-          <Panel className="px-4 py-5 text-center text-[15px] text-ink-muted">Nothing recorded yet today. Start with Sell or Buy stock.</Panel>
+          <Panel className="px-4 py-5 text-center text-[15px] text-ink-muted">{mentor ? "Nothing recorded today." : "Nothing recorded yet today. Start with Sell or Buy stock."}</Panel>
         )}
       </section>
       </div>
 
       <div className="hidden min-w-0 flex-col gap-4 lg:flex">
+        {!mentor && (
         <nav aria-label="Quick actions" className="grid grid-cols-2 gap-3">
           {ACTIONS.map(({ href, label, hint, icon: Icon, primary }) => (
             <Link
@@ -168,6 +187,7 @@ export default function HomePage() {
             </Link>
           ))}
         </nav>
+        )}
         <Panel aria-label="This week's sales" className="flex flex-col gap-3 rounded-[20px] px-4 pt-4 pb-3">
           <div className="flex items-baseline justify-between">
             <span className="text-[13px] font-medium text-ink-muted">This week</span>

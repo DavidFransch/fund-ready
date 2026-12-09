@@ -58,6 +58,7 @@ export function InvoiceForm() {
 
   return (
     <Screen
+      records
       title={`Invoice ${invoiceNumber}`}
       back="/"
       width="form"

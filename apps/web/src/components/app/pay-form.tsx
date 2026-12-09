@@ -89,6 +89,7 @@ export function PayForm({ initialMode }: { initialMode: Mode }) {
 
   return (
     <Screen
+      records
       title={isStock ? "Buy stock" : "Expense"}
       back="/"
       width="form"

@@ -216,7 +216,7 @@ export function AccountantJournal({ snapshot, onExport }: { snapshot: BooksSnaps
         )}
       </div>
 
-      {selected && wide && <EntryPanel row={selected} today={snapshot.today} />}
+      {selected && wide && <EntryPanel row={selected} today={snapshot.today} owner={snapshot.business.owner} />}
       {selected && !wide && (
         <Sheet open={sheetOpen} onOpenChange={closeSheet}>
           <SheetContent side="bottom" showCloseButton={false} className="h-dvh max-h-dvh gap-0 overflow-y-auto border-0 p-0">
@@ -227,7 +227,7 @@ export function AccountantJournal({ snapshot, onExport }: { snapshot: BooksSnaps
             <SheetTitle className="sr-only">{selected.title}</SheetTitle>
             <SheetDescription className="sr-only">Journal entry {selected.ref}</SheetDescription>
             <div className="mx-auto w-full max-w-[640px]">
-              <EntryPanel row={selected} today={snapshot.today} />
+              <EntryPanel row={selected} today={snapshot.today} owner={snapshot.business.owner} />
             </div>
           </SheetContent>
         </Sheet>
@@ -252,7 +252,7 @@ function Kpi({ label, value }: { label: string; value: string }) {
   );
 }
 
-function EntryPanel({ row, today }: { row: JournalRow; today: string }) {
+function EntryPanel({ row, today, owner }: { row: JournalRow; today: string; owner: string }) {
   const debit = row.entry.lines.reduce((s, l) => s + l.debit, 0);
   const credit = row.entry.lines.reduce((s, l) => s + l.credit, 0);
   const when = `${row.entry.date === today ? "today" : row.entry.date}${row.time ? ` ${row.time}` : ""}`;
@@ -277,7 +277,7 @@ function EntryPanel({ row, today }: { row: JournalRow; today: string }) {
         <div className="mx-3.5 h-px bg-divider" />
         <div className="flex justify-between gap-3 px-3.5 py-3">
           <span className="text-ink-muted">Recorded by</span>
-          <span className="text-right font-medium">Thandeka (owner)</span>
+          <span className="text-right font-medium">{owner} (owner)</span>
         </div>
         <div className="mx-3.5 h-px bg-divider" />
         <div className="flex justify-between gap-3 px-3.5 py-3">

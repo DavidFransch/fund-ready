@@ -59,6 +59,7 @@ function CountForm() {
 
   return (
     <Screen
+      records
       title="Count stock"
       back="/stock"
       width="form"
